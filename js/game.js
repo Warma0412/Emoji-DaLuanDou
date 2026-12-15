@@ -1,815 +1,442 @@
-/**
- * game.js - 核心游戏逻辑 v2.3
- * 移除沙盒模式，新增职业标签显示
- */
+/* 50 毫秒固定步长。先同时移动，再出手，最后结算本步所有命中与复苏。 */
+(() => {
+  'use strict';
+  const { animals, stats, Formation } = globalThis.Dango;
+  const tick = 50;
+  const distance2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  const distance = (a, b) => Math.sqrt(distance2(a, b));
+  const alive = (u) => u.hp > 0;
+  const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
+  function makeTeam(team, side) {
+    const slots = Formation.slots(team);
+    return team.map(({ id }, index) => {
+      const s = stats({ id });
+      const origin = Formation.point(slots[index], side, team.length);
+      return {
+        key: (side ? 't' : 'm') + index,
+        id,
+        side,
+        ...s,
+        ...origin,
+        hitUntil: 0,
+        shotUntil: 0,
+        dash: s.role === '刺客' ? { ...origin, duration: id === 'crab' ? 2200 : 1950 } : null,
+        chaseUntil: 0,
+        clawUntil: 0,
+        quickened: false,
+        radius: 36 * s.size,
+        maxHp: s.hp,
+        ready: 0,
+        hits: 0,
+        frozenUntil: 0,
+        rootedUntil: 0,
+        webbed: false,
+        shieldUntil: 0,
+        burn: null,
+        knockback: null,
+        triggered: false,
+        heals: 0,
+        cheered: false,
+        target: null,
+        dx: 0,
+        dy: 0,
+      };
+    });
+  }
 
-import { ANIMAL_DB, TIER_PRICES, BATTLE_TIME_LIMIT, MAX_ARMY_SIZE, MONEY_MODES, CLASS_CONFIG } from './config.js';
-import { EffectsManager } from './effects.js';
-import { Unit } from './unit.js';
-import { AudioManager } from './audio.js';
-
-export class Game {
-    constructor() {
-        this.state = 'start';
-        this.money = 0;
-        this.moneyTier = '';
-        this.moneyTierName = '';
-        this.army = [];
-        this.deployedUnits = [];
-        this.deployMode = 'auto';
-        this.selectedAnimal = null;
-        this.armyStackData = [];
-
-        this.units = [];
-        this.enemyUnits = [];
-        this.projectiles = [];
-
-        this.effects = new EffectsManager();
-        this.audio = new AudioManager();
-
-        this.canvas = document.getElementById('battleCanvas');
-        this.deployCanvas = document.getElementById('deployCanvas');
-        this.ctx = this.canvas.getContext('2d');
-        this.deployCtx = this.deployCanvas.getContext('2d');
-
-        this.lastTime = 0;
-        this.winner = null;
-        this.battleStartTime = 0;
-        this.gameSpeed = 1;
-
-        this.longPressTimer = null;
-        this.longPressTarget = null;
-
-        this.goldMode = 'random';
-        this.gameMode = 'normal';
-        this.currentWave = 1;
-
-        this.isHoldPlacing = false;
-        this.lastPlacePos = null;
-
-        this.resize();
-        window.addEventListener('resize', () => this.resize());
-        this._bindEvents();
-        this.initShop();
+  function nearest(u, team, needsCheer = false) {
+    let min = Infinity,
+      pick;
+    for (const t of team) {
+      if (t === u || (u.side !== t.side && t.dash) || (needsCheer && (t.cheered || t.id === 'chick')))
+        continue;
+      const d = distance2(u, t);
+      if (d < min) {
+        min = d;
+        pick = t;
+      }
     }
+    return pick;
+  }
 
-    resize() {
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
-        this.deployCanvas.width = window.innerWidth;
-        this.deployCanvas.height = window.innerHeight - 160;
+  function flank(u, now) {
+    // 开场沿侧翼绕到自己的镜像格。抵达前无法选中，也不能出手。
+    const { x, y, duration } = u.dash;
+    const progress = Math.min(1, now / duration);
+    u.x = x * (1 - 2 * progress);
+    const bend = (y > 0 ? -1 : 1) * 145;
+    u.y = y + bend * Math.sin(Math.PI * progress);
+    if (now >= duration) u.dash = null;
+  }
+  function findBackline(u, team) {
+    let closest = 470 ** 2,
+      pick;
+    for (const t of team) {
+      if (!t.projectile) continue;
+      const d = distance2(u, t);
+      if (d < closest) {
+        closest = d;
+        pick = t;
+      }
     }
+    return pick;
+  }
 
-    _bindEvents() {
-        document.getElementById('btnNewGame').addEventListener('click', () => {
-            this.gameMode = 'normal';
-            this.startNewGame();
-        });
-        document.getElementById('btnSurvival').addEventListener('click', () => {
-            this.gameMode = 'survival';
-            this.startNewGame();
-        });
-
-        document.getElementById('btnReplay').addEventListener('click', () => {
-            document.getElementById('resultScreen').style.display = 'none';
-            document.getElementById('battleScreen').style.display = 'none';
-            document.getElementById('startScreen').style.display = 'block';
-        });
-
-        document.querySelectorAll('.gold-option').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.gold-option').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                this.goldMode = btn.dataset.gold;
-            });
-        });
-
-        document.getElementById('soundToggle').addEventListener('click', (e) => {
-            this.audio.init();
-            const enabled = this.audio.toggle();
-            e.target.textContent = enabled ? '🔊 音效' : '🔇 静音';
-            e.target.classList.toggle('muted', !enabled);
-        });
-
-        document.getElementById('btnAuto').addEventListener('click', () => this.setDeployMode('auto'));
-        document.getElementById('btnManual').addEventListener('click', () => this.setDeployMode('manual'));
-        document.getElementById('btnBattle').addEventListener('click', () => this.startBattle());
-        document.getElementById('btnStartBattle').addEventListener('click', () => this.startBattle());
-        document.getElementById('btnClearDeploy').addEventListener('click', () => this.clearDeploy());
-        document.getElementById('btnBackToShop').addEventListener('click', () => this.backToShop());
-        document.getElementById('btnNextWave').addEventListener('click', () => this._nextWave());
-
-        // 部署：按住快速放置
-        this.deployCanvas.addEventListener('mousedown', (e) => {
-            if (this.state !== 'deploy') return;
-            if (!this.selectedAnimal) { this._showDeployHint('请先点击下方选择动物！'); return; }
-            this.isHoldPlacing = true;
-            this._placeAnimalAt(e.clientX, e.clientY);
-            this.lastPlacePos = { x: e.clientX, y: e.clientY };
-        });
-        this.deployCanvas.addEventListener('mousemove', (e) => {
-            if (!this.isHoldPlacing || this.state !== 'deploy' || !this.selectedAnimal) return;
-            if (this.lastPlacePos) {
-                const dx = e.clientX - this.lastPlacePos.x;
-                const dy = e.clientY - this.lastPlacePos.y;
-                if (Math.sqrt(dx * dx + dy * dy) < 30) return;
-            }
-            this._placeAnimalAt(e.clientX, e.clientY);
-            this.lastPlacePos = { x: e.clientX, y: e.clientY };
-        });
-        window.addEventListener('mouseup', () => { this.isHoldPlacing = false; this.lastPlacePos = null; });
-
-        this.deployCanvas.addEventListener('touchstart', (e) => {
-            if (this.state !== 'deploy' || !this.selectedAnimal) return;
-            e.preventDefault();
-            const t = e.touches[0];
-            this.isHoldPlacing = true;
-            this._placeAnimalAt(t.clientX, t.clientY);
-            this.lastPlacePos = { x: t.clientX, y: t.clientY };
-        });
-        this.deployCanvas.addEventListener('touchmove', (e) => {
-            if (!this.isHoldPlacing || this.state !== 'deploy' || !this.selectedAnimal) return;
-            e.preventDefault();
-            const t = e.touches[0];
-            if (this.lastPlacePos) {
-                const dx = t.clientX - this.lastPlacePos.x;
-                const dy = t.clientY - this.lastPlacePos.y;
-                if (Math.sqrt(dx * dx + dy * dy) < 30) return;
-            }
-            this._placeAnimalAt(t.clientX, t.clientY);
-            this.lastPlacePos = { x: t.clientX, y: t.clientY };
-        });
-        this.deployCanvas.addEventListener('touchend', () => { this.isHoldPlacing = false; this.lastPlacePos = null; });
-
-        document.addEventListener('mousemove', (e) => {
-            const cursor = document.getElementById('cursorAnimal');
-            if (this.state === 'deploy' && this.selectedAnimal) {
-                cursor.style.display = 'block';
-                cursor.style.left = e.clientX + 'px';
-                cursor.style.top = e.clientY + 'px';
-                cursor.textContent = this.selectedAnimal;
-            } else {
-                cursor.style.display = 'none';
-            }
-        });
-
-        document.querySelectorAll('.speed-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                this.gameSpeed = parseInt(btn.dataset.speed);
-                document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-            });
-        });
+  function move(live, teams, now) {
+    for (const u of live) {
+      if (!u.dash) continue;
+      flank(u, now);
+      if (!u.dash) {
+        u.target = findBackline(u, teams[1 - u.side]);
+        if (u.target) u.chaseUntil = now + 2500;
+      }
     }
+    for (const u of live) {
+      if (u.dash) continue;
+      // 每 0.2 秒重新评估一次追击目标，退场后立即改追最近的对手。
+      if (!u.target || !alive(u.target)) u.target = nearest(u, teams[1 - u.side]);
+      else if (now % 200 === 0 && now >= u.chaseUntil) {
+        const near = nearest(u, teams[1 - u.side]);
+        // 近战伙伴继续迎击正面，只有刺客进入身边时才回防。
+        const intercept = u.projectile || near.role !== '刺客' || distance2(near, u) <= 355 ** 2;
+        if (near !== u.target && intercept && distance(u, near) + 14 < distance(u, u.target)) u.target = near;
+      }
+      u.dx = u.dy = 0;
+      if (u.knockback) {
+        u.dx = u.knockback.dx;
+        u.dy = u.knockback.dy;
+        if (--u.knockback.left === 0) u.knockback = null;
+        continue;
+      }
+      if (!u.target || now < u.rootedUntil || now < u.frozenUntil || now < u.clawUntil) continue;
+      const t = u.target,
+        d = distance(u, t);
+      const step = Math.min((u.speed * tick) / 1000, Math.max(0, d - u.range + 3)) / Math.max(d, 1);
+      u.dx = (t.x - u.x) * step;
+      u.dy = (t.y - u.y) * step;
+    }
+    for (const u of live) {
+      u.x += u.dx;
+      u.y += u.dy;
+      u.dx = u.dy = 0;
+    }
+    // 大队伍按纵坐标扫描，只检查身边的碰撞。修正量同时应用，防止队列顺序影响镜像对战。
+    const ordered = live.length > 16 ? live.slice().sort((a, b) => a.y - b.y) : live;
+    for (let i = 0; i < ordered.length; i++) {
+      const a = ordered[i];
+      if (a.dash) continue;
+      for (let j = i - 1; j >= 0; j--) {
+        const b = ordered[j],
+          dy = a.y - b.y;
+        if (ordered !== live && dy > 112) break;
+        if (b.dash) continue;
+        const dx = a.x - b.x;
+        const min = (a.radius + b.radius) * (a.side === b.side ? 1.2 : 1);
+        if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= min) continue;
+        const push = ((min - d) * 0.45) / Math.max(0.01, d);
+        // 各对碰撞的推力按百万分之一单位累加，正负位移完全对称。
+        const shiftX = Math.trunc(dx * push * 1e6),
+          shiftY = Math.trunc(dy * push * 1e6);
+        a.dx += shiftX;
+        b.dx -= shiftX;
+        a.dy += shiftY;
+        b.dy -= shiftY;
+      }
+    }
+    for (const u of live) {
+      // 限制拥挤时的弹开距离。
+      u.x = clamp(u.x + clamp(u.dx / 1e6, 12), 1630);
+      u.y = clamp(u.y + clamp(u.dy / 1e6, 12), 430);
+    }
+  }
 
-    // ========== 商店 ==========
+  function status(u, now) {
+    if (u.dash) return 'dash';
+    if (u.clawUntil > now) return 'claw';
+    if (u.shieldUntil > now) return 'guard';
+    if (u.frozenUntil > now) return 'snow';
+    if (u.rootedUntil > now) return 'ink';
+    if (u.burn) return 'burn';
+    if (u.webbed) return 'web';
+    return null;
+  }
+  function mostHurt(team) {
+    return team.reduce((low, t) => (t.hp / t.maxHp < low.hp / low.maxHp ? t : low));
+  }
+  function simulate(mine, theirs, record = true, onSkill) {
+    const teams = [makeTeam(mine, 0), makeTeam(theirs, 1)];
+    const all = teams.flat();
+    const frames = [],
+      events = [],
+      pending = [];
+    const frameStep = all.length > 96 ? 200 : all.length > 32 ? 100 : tick;
+    // 大队伍逐排交锋，给慢速前排留足时间，避免按小队的时限过早判平。
+    const deadline = Math.max(90000, all.length * 1500);
+    let now = 0,
+      live = all;
 
-    initShop() {
-        const grid = document.getElementById('animalGrid');
-        grid.innerHTML = '';
-
-        for (const [emoji, data] of Object.entries(ANIMAL_DB)) {
-            const classCfg = CLASS_CONFIG[data.class] || {};
-            const card = document.createElement('div');
-            card.className = 'animal-card';
-            card.innerHTML = `
-                <span class="emoji">${emoji}</span>
-                <div class="name">${data.name}</div>
-                <div class="tier">T${data.tier} · ${TIER_PRICES[data.tier]}G</div>
-                <div class="card-info">
-                    <span class="range-badge">📏 ${data.range}</span>
-                    ${data.skill ? `<span class="skill-tag-mini">${data.skill}</span>` : ''}
-                </div>
-                <span class="class-badge class-${data.class}">${classCfg.badge || ''} ${data.class}</span>
-            `;
-            card.dataset.emoji = emoji;
-
-            if (data.skill) {
-                const skillEl = card.querySelector('.skill-tag-mini');
-                skillEl.addEventListener('mouseenter', (e) => this._showSkillIntro(e, data.skillDesc));
-                skillEl.addEventListener('mouseleave', () => this._hideSkillIntro());
-            }
-
-            card.addEventListener('mousedown', () => this._startLongPress(emoji, card));
-            card.addEventListener('mouseup', () => this._endLongPress());
-            card.addEventListener('mouseleave', () => this._endLongPress());
-            card.addEventListener('touchstart', (e) => { e.preventDefault(); this._startLongPress(emoji, card); });
-            card.addEventListener('touchend', () => this._endLongPress());
-
-            grid.appendChild(card);
+    function emit(type, u, t, data) {
+      if (record) events.push({ at: now, type, source: u.key, target: t.key, ...data });
+    }
+    function snap() {
+      if (!record) return;
+      frames.push({
+        at: now,
+        units: all.map((u) => ({
+          key: u.key,
+          id: u.id,
+          x: u.x,
+          y: u.y,
+          hp: u.hp,
+          maxHp: u.maxHp,
+          atk: u.atk,
+          ready: u.ready,
+          interval: u.interval,
+          status: status(u, now),
+          target: u.target?.key || null,
+        })),
+      });
+    }
+    function skill(u, t = u, radius, center) {
+      u.triggered = true;
+      if (onSkill) onSkill(u.key, u.id, now);
+      if (record) emit('skill', u, t, { label: animals[u.id].skill, radius, center });
+    }
+    function quicken(u) {
+      if (!u || u.quickened) return;
+      u.quickened = true;
+      u.interval = Math.round((u.interval * 0.8) / tick) * tick;
+    }
+    function opening(team) {
+      for (const u of team) {
+        if (u.id === 'penguin') {
+          const partner = nearest(u, team);
+          quicken(u);
+          quicken(partner);
+          skill(u, partner);
+          continue;
         }
-    }
-
-    _startLongPress(emoji, card) {
-        if (card.classList.contains('disabled')) return;
-        this._buy(emoji);
-        this.longPressTarget = emoji;
-        let speed = 200;
-        const buyLoop = () => {
-            if (!this.longPressTarget) return;
-            if (this._buy(emoji)) {
-                document.getElementById('buyHint').classList.add('show');
-                speed = Math.max(50, speed * 0.9);
-                this.longPressTimer = setTimeout(buyLoop, speed);
-            } else {
-                this._endLongPress();
-            }
-        };
-        this.longPressTimer = setTimeout(buyLoop, 400);
-    }
-
-    _endLongPress() {
-        this.longPressTarget = null;
-        if (this.longPressTimer) { clearTimeout(this.longPressTimer); this.longPressTimer = null; }
-        document.getElementById('buyHint').classList.remove('show');
-    }
-
-    _buy(emoji) {
-        if (this.army.length >= MAX_ARMY_SIZE) return false;
-        const price = TIER_PRICES[ANIMAL_DB[emoji].tier];
-        if (this.money >= price) {
-            this.money -= price;
-            this.army.push(emoji);
-            this._updateShopUI();
-            this.audio.init();
-            this.audio.playBuy();
-            return true;
-        }
-        return false;
-    }
-
-    _sell(emoji) {
-        const idx = this.army.lastIndexOf(emoji);
-        if (idx !== -1) {
-            this.money += Math.floor(TIER_PRICES[ANIMAL_DB[emoji].tier] / 2);
-            this.army.splice(idx, 1);
-            this._updateShopUI();
-        }
-    }
-
-    _updateShopUI() {
-        document.getElementById('moneyDisplay').textContent = this.money;
-        document.getElementById('armyCount').textContent = this.army.length;
-
-        document.querySelectorAll('.animal-card').forEach(card => {
-            const emoji = card.dataset.emoji;
-            const price = TIER_PRICES[ANIMAL_DB[emoji].tier];
-            card.classList.toggle('disabled', this.money < price || this.army.length >= MAX_ARMY_SIZE);
-        });
-
-        this._updateArmyStack();
-    }
-
-    _updateArmyStack() {
-        const stackDiv = document.getElementById('armyStack');
-        stackDiv.innerHTML = '';
-        const counts = {};
-        this.army.forEach(e => { counts[e] = (counts[e] || 0) + 1; });
-        const sortedEmojis = Object.keys(counts).sort((a, b) => ANIMAL_DB[a].tier - ANIMAL_DB[b].tier);
-        this.armyStackData = [];
-
-        sortedEmojis.forEach(emoji => {
-            const count = counts[emoji];
-            const data = ANIMAL_DB[emoji];
-            const classCfg = CLASS_CONFIG[data.class] || {};
-            this.armyStackData.push({ emoji, count, data });
-
-            const item = document.createElement('div');
-            item.className = 'stack-item';
-            item.innerHTML = `
-                <div class="stack-emoji">${emoji}</div>
-                <div class="stack-info">
-                    <div class="stack-name">${data.name} <span class="stack-class class-${data.class}">${classCfg.badge || ''}</span></div>
-                    <div style="font-size: 10px; color: #666;">📏${data.range} ${data.skill || ''}</div>
-                </div>
-                <div class="stack-count">×${count}</div>
-            `;
-            item.oncontextmenu = (e) => { e.preventDefault(); this._sell(emoji); };
-            stackDiv.appendChild(item);
-        });
-    }
-
-    _showSkillIntro(e, text) {
-        const intro = document.getElementById('skillIntro');
-        intro.textContent = text;
-        intro.style.display = 'block';
-        const rect = e.target.getBoundingClientRect();
-        let left = rect.left;
-        let top = rect.top - 60;
-        if (left < 10) left = 10;
-        if (left > window.innerWidth - 300) left = window.innerWidth - 300;
-        if (top < 10) top = rect.bottom + 10;
-        intro.style.left = left + 'px';
-        intro.style.top = top + 'px';
-    }
-
-    _hideSkillIntro() { document.getElementById('skillIntro').style.display = 'none'; }
-
-    // ========== 部署 ==========
-
-    setDeployMode(mode) {
-        this.deployMode = mode;
-        document.getElementById('btnAuto').classList.toggle('active', mode === 'auto');
-        document.getElementById('btnManual').classList.toggle('active', mode === 'manual');
-    }
-
-    _placeAnimalAt(clientX, clientY) {
-        if (!this.selectedAnimal) return false;
-        const rect = this.deployCanvas.getBoundingClientRect();
-        const x = clientX - rect.left;
-        const y = clientY - rect.top;
-        if (x > this.deployCanvas.width * 0.45) {
-            this._showDeployHint('只能在左侧我方区域放置！');
-            return false;
-        }
-        const idx = this.army.indexOf(this.selectedAnimal);
-        if (idx === -1) {
-            const remaining = {};
-            this.army.forEach(e => { remaining[e] = (remaining[e] || 0) + 1; });
-            const nextAnimal = Object.keys(remaining)[0];
-            if (nextAnimal) {
-                this.selectedAnimal = nextAnimal;
-                this._updateDeployPanel();
-                return this._placeAnimalAt(clientX, clientY);
-            }
-            this.selectedAnimal = null;
-            this._updateDeployPanel();
-            return false;
-        }
-        this.deployedUnits.push({ emoji: this.selectedAnimal, x, y });
-        this.army.splice(idx, 1);
-        this.audio.playPlace();
-        this._updateDeployPanel();
-        this._drawDeploy();
-
-        if (!this.army.includes(this.selectedAnimal)) {
-            const remaining = {};
-            this.army.forEach(e => { remaining[e] = (remaining[e] || 0) + 1; });
-            this.selectedAnimal = Object.keys(remaining)[0] || null;
-            this._updateDeployPanel();
-        }
-        document.getElementById('btnStartBattle').disabled = this.deployedUnits.length === 0;
-        return true;
-    }
-
-    _showDeployHint(text) {
-        const hint = document.getElementById('deployHint');
-        hint.textContent = text;
-        hint.style.opacity = '1';
-        setTimeout(() => { hint.style.opacity = '0.7'; }, 1000);
-    }
-
-    _updateDeployPanel() {
-        const pool = document.getElementById('animalsPool');
-        pool.innerHTML = '';
-        const counts = {};
-        this.army.forEach(e => { counts[e] = (counts[e] || 0) + 1; });
-        const sortedEmojis = Object.keys(counts).sort((a, b) => ANIMAL_DB[a].tier - ANIMAL_DB[b].tier);
-
-        sortedEmojis.forEach(emoji => {
-            const count = counts[emoji];
-            const data = ANIMAL_DB[emoji];
-            const classCfg = CLASS_CONFIG[data.class] || {};
-            const item = document.createElement('div');
-            item.className = 'pool-item';
-            if (this.selectedAnimal === emoji) item.classList.add('selected');
-
-            item.innerHTML = `
-                <span class="emoji">${emoji}</span>
-                <span class="count">${count}</span>
-                <span class="range">📏${data.range}</span>
-                <span class="pool-class class-${data.class}">${classCfg.badge} ${data.class}</span>
-            `;
-            item.onclick = () => {
-                if (count > 0) { this.selectedAnimal = emoji; this._updateDeployPanel(); }
-            };
-            pool.appendChild(item);
-        });
-
-        document.getElementById('placedCount').textContent = this.deployedUnits.length;
-        document.getElementById('remainingCount').textContent = this.army.length;
-        document.getElementById('emptyHint').style.display = this.deployedUnits.length > 0 ? 'none' : 'block';
-    }
-
-    _drawDeploy() {
-        const ctx = this.deployCtx;
-        const w = this.deployCanvas.width;
-        const h = this.deployCanvas.height;
-
-        ctx.clearRect(0, 0, w, h);
-        const grad = ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, '#87CEEB');
-        grad.addColorStop(0.5, '#E0F6FF');
-        grad.addColorStop(1, '#90EE90');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-
-        ctx.fillStyle = 'rgba(255, 0, 0, 0.08)';
-        ctx.fillRect(w * 0.45, 0, w * 0.55, h);
-        ctx.strokeStyle = 'rgba(255, 0, 0, 0.4)';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([15, 10]);
-        ctx.beginPath(); ctx.moveTo(w * 0.45, 0); ctx.lineTo(w * 0.45, h); ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.fillStyle = '#666';
-        ctx.font = 'bold 16px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText('👈 我方区域（按住拖动快速放置）', w * 0.22, 40);
-        ctx.fillStyle = '#999';
-        ctx.fillText('敌方区域 👉', w * 0.72, 40);
-
-        this.deployedUnits.forEach(u => {
-            ctx.font = '35px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(u.emoji, u.x, u.y);
-        });
-    }
-
-    clearDeploy() {
-        this.deployedUnits.forEach(u => { this.army.push(u.emoji); });
-        this.deployedUnits = [];
-        this.selectedAnimal = null;
-        this._drawDeploy();
-        this._updateDeployPanel();
-        document.getElementById('btnStartBattle').disabled = true;
-    }
-
-    backToShop() {
-        this.deployedUnits.forEach(u => { this.army.push(u.emoji); });
-        this.deployedUnits = [];
-        this.state = 'shop';
-        document.getElementById('deployScreen').style.display = 'none';
-        document.getElementById('shopScreen').style.display = 'flex';
-        document.getElementById('cursorAnimal').style.display = 'none';
-        this.selectedAnimal = null;
-        this._updateShopUI();
-    }
-
-    // ========== 新游戏 ==========
-
-    _rollMoney(mode) {
-        if (mode === 'random' || !MONEY_MODES[mode]) {
-            const roll = Math.random();
-            if (roll < 0.3) return Math.max(10, Math.floor(Math.random() * 150) + 50);
-            if (roll < 0.6) return Math.floor(Math.random() * 700) + 300;
-            if (roll < 0.9) return Math.floor(Math.random() * 6500) + 1500;
-            return Math.floor(Math.random() * 10000) + 15000;
-        }
-        const cfg = MONEY_MODES[mode];
-        return Math.floor(Math.random() * (cfg.max - cfg.min)) + cfg.min;
-    }
-
-    _getMoneyTier(money) {
-        if (money >= 15000) return { tier: 'tycoon', name: '富豪' };
-        if (money >= 1500) return { tier: 'rich', name: '富裕' };
-        if (money >= 300) return { tier: 'normal', name: '普通' };
-        return { tier: 'poor', name: '贫穷' };
-    }
-
-    startNewGame() {
-        if (this.gameMode === 'survival') {
-            this.money = 800;
-            this.currentWave = 1;
+        if (u.id !== 'chick' && u.id !== 'koala') continue;
+        const partner = nearest(u, team, u.id === 'chick');
+        if (!partner) continue;
+        if (u.id === 'chick') {
+          partner.atk++;
+          partner.cheered = true;
         } else {
-            this.money = this._rollMoney(this.goldMode);
+          partner.maxHp += 10;
+          partner.hp += 10;
         }
-
-        const mt = this._getMoneyTier(this.money);
-        this.moneyTier = mt.tier;
-        this.moneyTierName = mt.name;
-
-        this.army = [];
-        this.deployedUnits = [];
-        this.deployMode = 'auto';
-        this.selectedAnimal = null;
-        this.gameSpeed = 1;
-
-        this._updateShopUI();
-
-        document.getElementById('startScreen').style.display = 'none';
-        document.getElementById('shopScreen').style.display = 'flex';
-        document.getElementById('deployScreen').style.display = 'none';
-        document.getElementById('battleScreen').style.display = 'none';
-        document.getElementById('resultScreen').style.display = 'none';
-        document.getElementById('cursorAnimal').style.display = 'none';
-
-        document.getElementById('btnAuto').classList.add('active');
-        document.getElementById('btnManual').classList.remove('active');
-        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-        document.querySelector('.speed-btn[data-speed="1"]').classList.add('active');
-
-        const tierEl = document.getElementById('moneyTier');
-        tierEl.className = 'money-tier tier-' + this.moneyTier;
-        tierEl.textContent = this.moneyTierName;
-
-        const modeEl = document.getElementById('gameModeTag');
-        if (this.gameMode === 'survival') {
-            modeEl.textContent = `🌊 生存 · 第${this.currentWave}波`;
-            modeEl.style.display = 'inline-block';
-            modeEl.className = 'game-mode-tag tag-survival';
-        } else {
-            modeEl.style.display = 'none';
-        }
-
-        this.audio.init();
+        skill(u, partner);
+      }
+    }
+    function launch(u) {
+      const t = u.target;
+      if (!t || u.dash || now < u.ready || distance2(u, t) > u.range ** 2) return;
+      const gap = distance(u, t);
+      u.hits++;
+      u.ready = now + u.interval * (u.webbed ? 2 : 1);
+      u.webbed = false;
+      if (u.id === 'hamster' && u.hits <= 2) {
+        u.atk += 1;
+        skill(u);
+      }
+      let bonus = 0;
+      if (u.id === 'dog' && u.hits === 1) bonus = t.projectile ? 7 : 4;
+      if (u.id === 'lobster' && u.hits === 1) bonus = t.projectile ? 10 : 6;
+      if (u.id === 'cat' && u.hits % 2 === 1) bonus = 3;
+      if (u.id === 'horse' && u.hits === 1) bonus = 8;
+      if (u.id === 'tiger') bonus = t.hp <= t.maxHp * 0.4 ? 18 : u.hits === 1 ? 6 : 0;
+      if (u.id === 'kangaroo' && u.hits % 2 === 0) bonus = 8;
+      const boost = bonus > 0 || u.id === 'dragon';
+      if (bonus) skill(u, t);
+      const amount = u.atk + bonus;
+      const duration = u.projectile ? Math.ceil((180 + gap * 0.36) / tick) * tick : 200;
+      pending.push({ u, t, arrive: now + duration, amount, number: u.hits, boost });
+      if (record) emit('attack', u, t, { duration, amount, projectile: u.projectile, gap, boost });
     }
 
-    // ========== 战斗 ==========
-
-    _generateDefaultFormation(armyEmojis, canvasW, canvasH) {
-        const formations = [];
-        const topMargin = canvasH * 0.18;
-        const availableHeight = canvasH - topMargin - 100;
-
-        const tierGroups = {};
-        armyEmojis.forEach(emoji => {
-            const tier = ANIMAL_DB[emoji].tier;
-            if (!tierGroups[tier]) tierGroups[tier] = [];
-            tierGroups[tier].push(emoji);
-        });
-
-        const sortedTiers = Object.keys(tierGroups).map(Number).sort((a, b) => a - b);
-        const tierCount = sortedTiers.length;
-        const maxX = canvasW * 0.38;
-        const minX = 60;
-
-        sortedTiers.forEach((tier, tierIdx) => {
-            const emojis = tierGroups[tier];
-            const xBase = minX + ((tierIdx / Math.max(tierCount - 1, 1)) * (maxX - minX));
-            emojis.forEach((emoji, i) => {
-                const data = ANIMAL_DB[emoji];
-                const rangeOffset = data.range > 200 ? -30 : 0;
-                const x = xBase + rangeOffset + (Math.random() - 0.5) * 40;
-                const ySpacing = availableHeight / Math.max(emojis.length, 1);
-                const y = topMargin + i * ySpacing + ySpacing / 2 + (Math.random() - 0.5) * 30;
-                formations.push({ emoji, x: Math.max(50, x), y: Math.max(80, Math.min(canvasH - 80, y)) });
-            });
-        });
-        return formations;
+    function heal(u, t, amount) {
+      const restored = Math.min(t.maxHp - t.hp, amount);
+      if (restored <= 0) return;
+      t.hp += restored;
+      if (record) emit('heal', u, t, { amount: restored });
     }
-
-    startBattle() {
-        if (this.army.length === 0 && this.deployedUnits.length === 0) return;
-
-        if (this.deployMode === 'manual' && this.state !== 'deploy') {
-            this.state = 'deploy';
-            document.getElementById('shopScreen').style.display = 'none';
-            document.getElementById('deployScreen').style.display = 'flex';
-            this.deployCanvas.height = window.innerHeight - 160;
-            this.resize();
-            this._updateDeployPanel();
-            this._drawDeploy();
-            document.getElementById('btnStartBattle').disabled = this.deployedUnits.length === 0;
-            return;
+    function recover(team) {
+      for (const u of team) {
+        if (u.triggered) continue;
+        if (u.id === 'bear' && u.hp <= u.maxHp * 0.7) {
+          u.atk += 6;
+          skill(u);
+        } else if (u.id === 'panda' && u.hp <= u.maxHp * 0.6) {
+          skill(u);
+          for (const ally of team) heal(u, ally, 5);
+        } else if (u.id === 'bunny') {
+          const hurt = mostHurt(team);
+          if (hurt.hp < hurt.maxHp * 0.7) {
+            skill(u, hurt);
+            heal(u, hurt, 12);
+          }
         }
-
-        document.getElementById('shopScreen').style.display = 'none';
-        document.getElementById('deployScreen').style.display = 'none';
-        document.getElementById('battleScreen').style.display = 'block';
-        document.getElementById('cursorAnimal').style.display = 'none';
-
-        this.units = [];
-        this.enemyUnits = [];
-        this.projectiles = [];
-        this.effects = new EffectsManager();
-
-        const w = this.canvas.width;
-        const h = this.canvas.height;
-
-        if (this.deployMode === 'manual') {
-            for (const u of this.deployedUnits) {
-                this.units.push(new Unit(u.emoji, 'left', u.x, u.y, true));
-            }
-            if (this.army.length > 0) {
-                const autoFormation = this._generateDefaultFormation(this.army, w, h);
-                for (const f of autoFormation) this.units.push(new Unit(f.emoji, 'left', f.x, f.y, true));
-                this.army = [];
-            }
-        } else {
-            const formation = this._generateDefaultFormation(this.army, w, h);
-            for (const f of formation) this.units.push(new Unit(f.emoji, 'left', f.x, f.y, true));
-        }
-
-        // 敌方
-        const totalValue = this.units.reduce((sum, u) => sum + TIER_PRICES[u.data.tier], 0);
-        const waveMult = this.gameMode === 'survival' ? (0.5 + this.currentWave * 0.2) : 1.0;
-        const enemyBudget = Math.floor(totalValue * (0.9 + Math.random() * 0.2) * waveMult);
-
-        const enemyArmy = [];
-        let currentCost = 0;
-        const allEmojis = Object.keys(ANIMAL_DB);
-        let attempts = 0;
-        while (currentCost < enemyBudget && enemyArmy.length < MAX_ARMY_SIZE && attempts < 500) {
-            const choice = allEmojis[Math.floor(Math.random() * allEmojis.length)];
-            const cost = TIER_PRICES[ANIMAL_DB[choice].tier];
-            if (currentCost + cost <= enemyBudget) { enemyArmy.push(choice); currentCost += cost; }
-            attempts++;
-        }
-
-        const topMargin = h * 0.18;
-        const availableHeight = h - topMargin - 100;
-        const tierGroups = {};
-        enemyArmy.forEach(emoji => {
-            const tier = ANIMAL_DB[emoji].tier;
-            if (!tierGroups[tier]) tierGroups[tier] = [];
-            tierGroups[tier].push(emoji);
-        });
-        const sortedTiers = Object.keys(tierGroups).map(Number).sort((a, b) => a - b);
-        const tierCount = sortedTiers.length;
-        const minEX = w * 0.62;
-        const maxEX = w - 60;
-
-        sortedTiers.forEach((tier, tierIdx) => {
-            const emojis = tierGroups[tier];
-            const xBase = maxEX - ((tierIdx / Math.max(tierCount - 1, 1)) * (maxEX - minEX));
-            emojis.forEach((emoji, i) => {
-                const data = ANIMAL_DB[emoji];
-                const rangeOffset = data.range > 200 ? 30 : 0;
-                const x = xBase + rangeOffset + (Math.random() - 0.5) * 40;
-                const ySpacing = availableHeight / Math.max(emojis.length, 1);
-                const y = topMargin + i * ySpacing + ySpacing / 2 + (Math.random() - 0.5) * 30;
-                this.enemyUnits.push(new Unit(emoji, 'right',
-                    Math.min(w - 50, x), Math.max(80, Math.min(h - 80, y)), true
-                ));
-            });
-        });
-
-        const waveEl = document.getElementById('waveDisplay');
-        if (this.gameMode === 'survival') {
-            document.getElementById('waveNumber').textContent = this.currentWave;
-            waveEl.style.display = 'block';
-        } else {
-            waveEl.style.display = 'none';
-        }
-
-        this.state = 'battle';
-        this.winner = null;
-        this.battleStartTime = Date.now();
-        this.lastTime = performance.now();
-        requestAnimationFrame(t => this._loop(t));
+      }
     }
-
-    _loop(timestamp) {
-        if (this.state !== 'battle') return;
-        let dt = Math.min((timestamp - this.lastTime) / 1000, 0.1);
-        this.lastTime = timestamp;
-        dt *= this.gameSpeed;
-
-        const elapsed = (Date.now() - this.battleStartTime) / 1000;
-        const remaining = Math.max(0, BATTLE_TIME_LIMIT - elapsed);
-        document.getElementById('timerDisplay').textContent = `⏱️ ${Math.ceil(remaining)}s`;
-
-        this._update(dt);
-        this._draw();
-
-        this.units = this.units.filter(u => u.alive || u.deathAnim <= 0.4);
-        this.enemyUnits = this.enemyUnits.filter(u => u.alive || u.deathAnim <= 0.4);
-
-        const leftAlive = this.units.filter(u => u.alive).length;
-        const rightAlive = this.enemyUnits.filter(u => u.alive).length;
-        document.getElementById('leftCount').textContent = leftAlive;
-        document.getElementById('rightCount').textContent = rightAlive;
-
-        let shouldEnd = false;
-        if (leftAlive === 0 || rightAlive === 0) {
-            if (leftAlive > 0) this.winner = 'left';
-            else if (rightAlive > 0) this.winner = 'right';
-            else this.winner = 'draw';
-            shouldEnd = true;
+    function deal(u, t, amount, burn = false) {
+      if (now < t.shieldUntil) return 0;
+      const damage = Math.min(t.hp, amount);
+      t.hp -= damage;
+      if (damage && record) emit('hit', u, t, { amount: damage, projectile: u.projectile, burn });
+      return damage;
+    }
+    function ignite(u, t) {
+      if (now < t.shieldUntil) return;
+      // 重复命中刷新时长，不重置下一跳的时刻，也不叠加每秒伤害。
+      t.burn = { source: u, next: t.burn?.next ?? now + 1000, until: now + 3000 };
+    }
+    function onImpact({ u, t, number, boost }) {
+      if (u.id === 'dragon') {
+        skill(u, t, 115, 'target');
+        ignite(u, t);
+        for (const other of teams[t.side]) {
+          if (other === t || distance2(t, other) > 115 ** 2) continue;
+          if (deal(u, other, 3)) ignite(u, other);
         }
-        if (remaining <= 0) {
-            if (leftAlive > rightAlive) this.winner = 'left';
-            else if (rightAlive > leftAlive) this.winner = 'right';
-            else this.winner = 'draw';
-            shouldEnd = true;
+      } else if (!u.triggered && u.id === 'crab') {
+        t.clawUntil = now + 2200;
+        t.ready = Math.max(t.ready, t.clawUntil);
+        skill(u, t);
+      } else if (!u.triggered && u.id === 'frog') {
+        t.atk = Math.max(1, t.atk - 3);
+        skill(u, t);
+      } else if (number === 1 && u.id === 'lion') {
+        for (const other of teams[t.side]) {
+          if (distance2(u, other) > 315 ** 2 || now < other.shieldUntil) continue;
+          other.atk = Math.max(1, other.atk - 3);
+          if (other !== t) deal(u, other, 8);
         }
-
-        if (shouldEnd) { setTimeout(() => this._showResult(), 800); return; }
-        requestAnimationFrame(t => this._loop(t));
-    }
-
-    _update(dt) {
-        const w = this.canvas.width;
-        const h = this.canvas.height;
-        for (const u of this.units) u.update(dt, this.enemyUnits, this.units, this.projectiles, this.effects, w, h, this.audio);
-        for (const u of this.enemyUnits) u.update(dt, this.units, this.enemyUnits, this.projectiles, this.effects, w, h, this.audio);
-        for (const p of this.projectiles) p.update(this.effects);
-        this.projectiles = this.projectiles.filter(p => p.alive);
-        this.effects.update(dt);
-    }
-
-    _draw() {
-        const ctx = this.ctx;
-        const w = this.canvas.width;
-        const h = this.canvas.height;
-        const shake = this.effects.getShakeOffset();
-        ctx.save();
-        ctx.translate(shake.x, shake.y);
-
-        const grad = ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, '#87CEEB');
-        grad.addColorStop(0.5, '#E0F6FF');
-        grad.addColorStop(1, '#90EE90');
-        ctx.fillStyle = grad;
-        ctx.fillRect(-10, -10, w + 20, h + 20);
-
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([15, 10]);
-        ctx.beginPath(); ctx.moveTo(w / 2, h * 0.15); ctx.lineTo(w / 2, h); ctx.stroke();
-        ctx.setLineDash([]);
-
-        this.effects.draw(ctx);
-        for (const p of this.projectiles) p.draw(ctx);
-
-        const allUnits = [...this.units, ...this.enemyUnits];
-        allUnits.sort((a, b) => {
-            if (a.data.tier !== b.data.tier) return a.data.tier - b.data.tier;
-            return a.y - b.y;
-        });
-        for (const u of allUnits) u.draw(ctx);
-
-        ctx.restore();
-    }
-
-    _showResult() {
-        document.getElementById('resultScreen').style.display = 'flex';
-        let title, sub;
-        const btnReplay = document.getElementById('btnReplay');
-        const btnNextWave = document.getElementById('btnNextWave');
-
-        if (this.gameMode === 'survival') {
-            if (this.winner === 'left' || this.winner === 'draw') {
-                const survivors = this.units.filter(u => u.alive && !u.isClone).length;
-                const bonus = 200 + this.currentWave * 100;
-                title = `🌊 第${this.currentWave}波 通关！`;
-                sub = `存活 ${survivors} 只 · 补给 +${bonus} 金币`;
-                btnNextWave.style.display = 'inline-block';
-                btnReplay.textContent = '🏠 返回主页';
-                this.audio.playVictory();
-            } else {
-                title = '💀 生存结束';
-                sub = `坚持到了第 ${this.currentWave} 波！`;
-                btnNextWave.style.display = 'none';
-                btnReplay.textContent = '🔄 再来一局';
-                this.audio.playDefeat();
-            }
-        } else {
-            btnNextWave.style.display = 'none';
-            btnReplay.textContent = '🔄 再来一局';
-            if (this.winner === 'left') {
-                title = '🏆 胜利!';
-                sub = `友军全胜！`;
-                this.audio.playVictory();
-            } else if (this.winner === 'right') {
-                title = '💀 失败...';
-                sub = '你的军团被消灭了';
-                this.audio.playDefeat();
-            } else {
-                title = '🤝 平局';
-                sub = '双方势均力敌';
-            }
+        skill(u, t, 315, 'source');
+      } else if (!u.triggered && u.id === 'spider') {
+        t.webbed = true;
+        skill(u, t);
+      } else if (number % 3 === 1 && u.id === 'polar') {
+        t.frozenUntil = now + 2000;
+        t.ready = Math.max(t.ready, t.frozenUntil);
+        skill(u, t);
+      } else if (number % 3 === 1 && u.id === 'octopus') {
+        for (const other of teams[t.side]) {
+          if (distance2(t, other) <= 185 ** 2 && now >= other.shieldUntil) other.rootedUntil = now + 1000;
         }
-        document.getElementById('resultTitle').textContent = title;
-        document.getElementById('resultSub').textContent = sub;
+        skill(u, t, 185, 'target');
+      } else if (boost && (u.id === 'horse' || u.id === 'kangaroo')) {
+        // 分五个逻辑步退开，击退中的伙伴不能原地反扑。
+        const factor = (u.id === 'horse' ? 160 : 125) / 5 / Math.max(distance(u, t), 1);
+        t.knockback = { dx: (t.x - u.x) * factor, dy: (t.y - u.y) * factor, left: 5 };
+        t.ready = Math.max(t.ready, now + 5 * tick);
+      }
     }
-
-    _nextWave() {
-        const survivors = this.units.filter(u => u.alive && !u.isClone).map(u => u.emoji);
-        this.army = survivors;
-        this.currentWave++;
-        const bonus = 200 + (this.currentWave - 1) * 100;
-        this.money += bonus;
-
-        this.deployedUnits = [];
-        this.selectedAnimal = null;
-        this.deployMode = 'auto';
-        this.gameSpeed = 1;
-
-        this.state = 'shop';
-        document.getElementById('resultScreen').style.display = 'none';
-        document.getElementById('battleScreen').style.display = 'none';
-        document.getElementById('shopScreen').style.display = 'flex';
-
-        document.getElementById('btnAuto').classList.add('active');
-        document.getElementById('btnManual').classList.remove('active');
-        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-        document.querySelector('.speed-btn[data-speed="1"]').classList.add('active');
-
-        const mt = this._getMoneyTier(this.money);
-        this.moneyTier = mt.tier;
-        this.moneyTierName = mt.name;
-        const tierEl = document.getElementById('moneyTier');
-        tierEl.className = 'money-tier tier-' + this.moneyTier;
-        tierEl.textContent = this.moneyTierName;
-
-        const modeEl = document.getElementById('gameModeTag');
-        modeEl.textContent = `🌊 生存 · 第${this.currentWave}波`;
-        modeEl.style.display = 'inline-block';
-        modeEl.className = 'game-mode-tag tag-survival';
-
-        this._updateShopUI();
+    function saveFallen(team) {
+      for (const u of team) {
+        if (u.hp || u.triggered) continue;
+        if (u.id === 'turtle') {
+          skill(u);
+          u.hp = 1;
+          u.shieldUntil = now + 3000;
+        }
+        if (u.id === 'unicorn') {
+          skill(u);
+          heal(u, u, u.maxHp);
+          for (const ally of team) if (ally !== u && alive(ally)) heal(u, ally, 20);
+        }
+      }
     }
-}
+    function resolve() {
+      // 同步命中后统一计算反刺和濒死技能，避免优先处理的一方先击倒对手。
+      const spikes = [],
+        flowers = [];
+      let keep = 0,
+        changed = false;
+      for (const hit of pending) {
+        const { u, t, amount, number } = hit;
+        if (hit.arrive > now) {
+          pending[keep++] = hit;
+          continue;
+        }
+        if (!alive(t) || now < t.shieldUntil) continue;
+        // 同一目标连续受到同类直接攻击时减伤。近战、远程分开计时，溅射、反刺和灼伤不参与。
+        let direct = amount;
+        const pressure = now < (u.projectile ? t.shotUntil : t.hitUntil);
+        if (pressure) direct = Math.max(1, Math.round(0.65 * amount));
+        if (u.projectile) t.shotUntil = now + 450;
+        else t.hitUntil = now + 450;
+        if (t.id === 'pig') {
+          const block = t.triggered ? (u.projectile ? 2 : 0) : 4;
+          if (!t.triggered) skill(t);
+          direct = Math.max(1, direct - block);
+        }
+        if (t.id === 'fox' && !t.triggered) {
+          direct = 1;
+          t.interval = t.quickened ? 550 : 700;
+          t.ready = Math.max(t.frozenUntil, t.clawUntil, Math.min(t.ready, now + t.interval));
+          skill(t);
+        }
+        const damage = deal(u, t, direct);
+        changed = true;
+        onImpact(hit);
+        if (u.id === 'butterfly' && u.heals < 4) flowers.push(u);
+        if (t.id === 'hedgehog' && !u.projectile) spikes.push({ t, u, damage });
+      }
+      pending.length = keep;
+      for (const t of live) {
+        const burn = t.burn;
+        if (!burn || now < burn.next) continue;
+        if (deal(burn.source, t, 2, true)) changed = true;
+        burn.next += 1000;
+        if (burn.next > burn.until) t.burn = null;
+      }
+      if (!changed) return;
+      for (const { t, u, damage } of spikes) {
+        if (deal(t, u, Math.ceil(damage / 2))) skill(t, u);
+      }
+      teams.forEach(saveFallen);
+      for (const t of live) {
+        if (!alive(t)) {
+          t.burn = null;
+          emit('depart', t, t);
+        }
+      }
+      teams[0] = teams[0].filter(alive);
+      teams[1] = teams[1].filter(alive);
+      live = teams[0].concat(teams[1]);
+      for (const u of flowers) {
+        if (!alive(u)) continue;
+        const hurt = mostHurt(teams[u.side]);
+        if (hurt.hp < hurt.maxHp) {
+          skill(u, hurt);
+          u.heals++;
+          heal(u, hurt, 6);
+        }
+      }
+      teams.forEach(recover);
+    }
+    const ongoing = () => teams[0].length && teams[1].length;
+    if (ongoing()) teams.forEach(opening);
+    snap();
+    while ((ongoing() || pending.length || live.some((u) => u.burn)) && now < deadline) {
+      now += tick;
+      if (ongoing()) {
+        move(live, teams, now);
+        for (const u of live) launch(u);
+      }
+      resolve();
+      if (now % frameStep === 0) snap();
+    }
+    if (now % frameStep) {
+      now = Math.ceil(now / frameStep) * frameStep;
+      snap();
+    }
+    const [left, right] = teams.map((team) => team.length > 0);
+    const winner = left === right ? 'draw' : left ? 'mine' : 'theirs';
+    return { winner, frames, events, duration: now };
+  }
+  globalThis.Dango.simulate = simulate;
+})();

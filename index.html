@@ -1,133 +1,101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>⚔️ Emoji Battle Arena - 动物斗兽场</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f6fd">
+  <title>团子小队 · Emoji 小队</title>
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="placement.css">
 </head>
 <body>
-    <div id="gameContainer">
-        <!-- 开始画面 -->
-        <div id="startScreen">
-            <h1>⚔️ Emoji Battle Arena</h1>
-            <p class="subtitle">收集动物 · 组建军团 · 策略对战</p>
-
-            <div class="gold-selector">
-                <div class="selector-label">💰 金币模式</div>
-                <div class="selector-options">
-                    <button class="gold-option active" data-gold="random">🎲 随机</button>
-                    <button class="gold-option" data-gold="poor">🪙 贫穷</button>
-                    <button class="gold-option" data-gold="normal">💰 普通</button>
-                    <button class="gold-option" data-gold="rich">💎 富裕</button>
-                    <button class="gold-option" data-gold="tycoon">👑 富豪</button>
-                </div>
-            </div>
-
-            <div class="class-legend">
-                <span class="legend-item"><span class="legend-dot class-远程"></span>🏹远程</span>
-                <span class="legend-item"><span class="legend-dot class-肉盾"></span>🛡️肉盾</span>
-                <span class="legend-item"><span class="legend-dot class-战士"></span>⚔️战士</span>
-                <span class="legend-item"><span class="legend-dot class-刺客"></span>🗡️刺客</span>
-                <span class="legend-item"><span class="legend-dot class-神兽"></span>👑神兽</span>
-            </div>
-
-            <div class="start-buttons">
-                <button class="btn game-mode-btn" id="btnNewGame">🎮 经典模式</button>
-                <button class="btn game-mode-btn survival-btn" id="btnSurvival">🌊 生存模式</button>
-            </div>
-            <div class="mode-descs">
-                <span class="mode-desc">随机金币对战</span>
-                <span class="mode-desc">波次递增挑战</span>
-            </div>
-            <div class="sound-toggle" id="soundToggle">🔊 音效</div>
-        </div>
-
-        <!-- 商店画面 -->
-        <div id="shopScreen">
-            <div id="shopHeader">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 20px; font-weight: bold;">🛒 动物商店</span>
-                    <span id="moneyTier" class="money-tier"></span>
-                    <span id="gameModeTag" class="game-mode-tag" style="display:none;"></span>
-                </div>
-                <div style="display: flex; gap: 15px; align-items: center;">
-                    <div class="stat-box">💰 <span id="moneyDisplay">0</span></div>
-                    <div class="stat-box">⚔️ <span id="armyCount">0</span>/100</div>
-                </div>
-            </div>
-            <div id="shopContent">
-                <div id="animalGrid"></div>
-                <div id="armyPanel">
-                    <div class="deploy-buttons">
-                        <button class="deploy-btn active" id="btnAuto">自动部署</button>
-                        <button class="deploy-btn" id="btnManual">手动部署</button>
-                    </div>
-                    <div style="font-size: 12px; color: #666; margin-bottom: 10px; text-align: center;">
-                        点击购买 · 右键出售 · 长按连买
-                    </div>
-                    <div id="armyStack"></div>
-                    <button class="btn" id="btnBattle" style="margin-top: 10px; padding: 12px; font-size: 16px; width: 100%;">⚔️ 开始战斗</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- 部署画面 -->
-        <div id="deployScreen">
-            <div class="deploy-header">
-                <div>🎮 手动部署模式</div>
-                <div style="font-size: 13px; color: #666; margin-top: 3px;">选中动物后按住鼠标拖动可快速放置</div>
-            </div>
-            <div class="deploy-controls-top">
-                <button class="btn secondary" id="btnClearDeploy">🗑️ 清空</button>
-                <button class="btn" id="btnBackToShop">↩️ 返回</button>
-                <button class="btn" id="btnStartBattle" disabled>⚔️ 开始战斗</button>
-            </div>
-            <div class="deploy-hint" id="deployHint">点击下方选择动物，在左侧区域点击放置</div>
-            <div class="empty-hint" id="emptyHint">请在下方选择动物后<br>在左侧战场区域点击放置</div>
-            <canvas id="deployCanvas"></canvas>
-            <div class="deploy-panel">
-                <div class="panel-header">
-                    <div class="panel-title">🎒 选择要部署的动物</div>
-                    <div class="panel-stats">
-                        <span>已放置: <b id="placedCount">0</b></span>
-                        <span>待部署: <b id="remainingCount">0</b></span>
-                    </div>
-                </div>
-                <div class="animals-pool" id="animalsPool"></div>
-            </div>
-        </div>
-
-        <!-- 战斗画面 -->
-        <div id="battleScreen">
-            <canvas id="battleCanvas"></canvas>
-            <div id="battleUI">
-                <div class="team-stat left-team"><span>友军: <span id="leftCount">0</span></span></div>
-                <div style="color: #333;">VS</div>
-                <div class="team-stat right-team"><span>敌军: <span id="rightCount">0</span></span></div>
-            </div>
-            <div id="timerDisplay">⏱️ 60s</div>
-            <div id="waveDisplay">🌊 第 <span id="waveNumber">1</span> 波</div>
-            <div id="speedControl">
-                <button class="speed-btn active" data-speed="1">1x</button>
-                <button class="speed-btn" data-speed="2">2x</button>
-                <button class="speed-btn" data-speed="3">3x</button>
-            </div>
-            <div id="resultScreen">
-                <div class="result-title" id="resultTitle"></div>
-                <div class="result-sub" id="resultSub"></div>
-                <div class="result-buttons">
-                    <button class="btn survival-next-btn" id="btnNextWave" style="display:none;">🌊 下一波</button>
-                    <button class="btn" id="btnReplay">🔄 再来一局</button>
-                </div>
-            </div>
-        </div>
+  <main id="game" class="lobby">
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <header>
+      <button id="back" data-action="home" aria-label="返回主界面"><span data-icon="arrow"></span><strong>Emoji</strong>小队</button>
+      <button id="stage" data-action="map" aria-label="查看冒险地图"></button>
+      <nav aria-label="游戏菜单">
+        <button class="circle library" data-action="album" aria-label="伙伴图鉴"><span data-icon="book"></span>图鉴</button>
+        <button class="circle" data-action="sound" aria-label="关闭声音" id="sound"></button>
+        <button class="circle" data-action="settings" title="设置" aria-label="设置" data-icon="settings"></button>
+      </nav>
+    </header>
+    <section id="home" aria-label="选择玩法">
+      <h1><img src="assets/mark.svg" alt="" draggable="false"><strong>Emoji</strong>小队</h1>
+      <div class="mascots" aria-hidden="true"></div>
+      <div class="modes">
+        <button id="story" data-action="story"><span class="modeArt"></span><span>故事冒险<small id="storyLabel"></small></span><span data-icon="arrow"></span></button>
+        <button id="versus" data-action="versus"><span class="modeArt"></span><span>人机对战</span><span data-icon="arrow"></span></button>
+        <button id="local" data-action="local"><span class="modeArt duoArt"></span><span>双人对战</span><span data-icon="arrow"></span></button>
+      </div>
+    </section>
+    <section id="field" aria-label="对战区">
+      <div class="side mine">
+        <div class="banner"><span data-icon="flag"></span><span id="teamName">我的小队</span><b id="count"></b></div>
+        <div class="lineup" id="mine"></div>
+      </div>
+      <div id="vs" aria-hidden="true">
+        <svg viewBox="0 0 98 74" fill="none" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M16 20l8 41c1 3 3 2 4 0L52 15 M83 19C73 10 62 18 61 24c-2 6 5 9 11 12 21 11-6 31-21 17" stroke="currentColor" stroke-width="11"/>
+          <path d="m21 3 1 5m-15 0 4 4M77 65l2 5m6-11 6 4" stroke="#a49be3" stroke-width="3.8"/>
+        </svg>
+      </div>
+      <div class="side theirs">
+        <div class="banner"><span data-icon="flag"></span><span id="enemyName">对手小队</span><b id="opCount"></b></div>
+        <div class="lineup" id="theirs"></div>
+      </div>
+    </section>
+    <section id="showdown" hidden aria-label="双方已就绪">
+      <div id="roundScore"></div>
+      <button id="faceoff" class="press green" data-action="fightLocal">开始对战<span data-icon="next"></span></button>
+    </section>
+    <div id="tips">
+      <button id="formation" data-action="formation"><span data-icon="grid"></span><span>自动布阵</span><span data-icon="arrow"></span></button>
+      <button id="tipButton" data-action="help"><span id="tipText">长按伙伴查看技能</span><span class="question" data-icon="question"></span></button>
     </div>
+    <section id="market" aria-label="伙伴商店">
+      <div class="merchant">
+        <h2><span data-icon="store"></span><span id="storeTitle">伙伴商店</span></h2>
+        <div class="purse" aria-label="金币余额"><span data-icon="coin"></span><strong id="money"></strong></div>
+        <label class="batch" title="每次购买的数量，金币不足时买到余额用完"><select aria-label="每次招募数量" id="batch"><option value="1">每次 1 只</option><option value="5">每次 5 只</option><option value="10">每次 10 只</option></select><span data-icon="down"></span></label>
+        <button data-action="clear" id="clear">清空</button>
+      </div>
+      <div class="roles" id="roles" aria-label="按职业标出伙伴"></div>
+      <div id="shelf"></div>
+      <button data-action="battle" id="fight" class="press green">开始对战</button>
+    </section>
+    <section id="battleBar" hidden aria-label="战斗控制">
+      <div id="score">
+        <div class="scoreHome"><span><span data-icon="flag"></span><span id="homeLabel">我的小队</span><b id="homeCount"></b></span><div class="meter"><i id="homeHP"></i></div></div>
+        <strong>VS</strong>
+        <div class="scoreAway"><span><span data-icon="flag"></span><span id="opLabel">对手小队</span><b id="awayCount"></b></span><div class="meter"><i id="awayHP"></i></div></div>
+      </div>
+      <div id="comment" role="status"></div>
+      <div class="battleTools">
+        <button data-action="pause" class="circle" aria-label="暂停" title="暂停"><span data-icon="pause"></span>暂停</button>
+        <button data-action="speed" class="circle" id="speed" title="播放速度"></button>
+        <button data-action="skip" class="circle" aria-label="跳过动画" title="跳过动画">跳过<span data-icon="skip"></span></button>
+      </div>
+    </section>
+    <div id="tooltip" hidden></div>
+    <div id="toast" role="status"></div>
 
-    <div class="buying-hint" id="buyHint">快速购买中...</div>
-    <div class="skill-intro" id="skillIntro"></div>
-    <div class="cursor-animal" id="cursorAnimal"></div>
-
-    <script type="module" src="js/app.js"></script>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <script src="js/config.js"></script>
+  <script src="js/formation.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/animals.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/journey.js"></script>
+  <script src="js/duel.js"></script>
+  <script src="js/local.js"></script>
+  <script src="js/placement.js"></script>
+  <script src="js/scenery.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/postcard.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,192 @@
+/* 棋盘向外扩容。超大阵型只滚动棋盘，切换和保存始终留在屏幕里。 */
+.panel.placement {
+  width: min(34em, 94vw);
+  height: min(calc(94vw + 12em), 44em, 94dvh);
+  max-height: 94dvh;
+  padding: 1.24em;
+  overflow: hidden;
+}
+.placement[open] {
+  display: grid;
+  gap: 0.73em;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'title' 'switch' 'field' 'hint' 'save';
+}
+.placement #modalTitle {
+  grid-area: title;
+  margin: 0;
+  font-size: 1.24em;
+}
+.placement .dismiss {
+  top: 0.92em;
+  right: 0.96em;
+}
+.formationSwitch {
+  grid-area: switch;
+  display: flex;
+  padding: 0.25em;
+  background: #f4f3fa;
+  border-radius: 0.93em;
+  gap: 0.25em;
+}
+.formationSwitch button {
+  flex: 1;
+  border-radius: 0.8em;
+  padding: 0.54em 0.2em;
+  font-size: 0.9em;
+  color: #716e85;
+}
+.formationSwitch button[aria-pressed='true'] {
+  color: var(--deep);
+  background: white;
+  box-shadow: 0 2px 5px #423f6815;
+}
+.formationBoard {
+  grid-area: field;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.42em;
+}
+.gridLegend {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  font-size: 0.78em;
+  color: #75728b;
+  padding: 0 0.32em;
+}
+.gridLegend span:first-child {
+  text-align: left;
+}
+.gridLegend span:last-child {
+  text-align: right;
+}
+.gridLegend .icon {
+  width: 1.1em;
+}
+.gridViewport {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  background: #e2f1dc;
+  border-radius: 1.03em;
+}
+#placementGrid {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-width: calc(var(--cells) * 29px);
+  min-height: calc(var(--cells) * 29px);
+  grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--cells), minmax(0, 1fr));
+  gap: clamp(3px, 0.6dvh, 6px);
+  padding: 0.45em;
+}
+#placementGrid button {
+  display: grid;
+  place-items: center;
+  border-radius: min(0.68em, 23%);
+  background: #f2f9eb;
+  container-type: size;
+  outline-offset: -2px;
+}
+#placementGrid button:not(.occupied)::after {
+  content: '';
+  background: #d0e4c6;
+  width: clamp(3px, 8cqmin, 6px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+#placementGrid .occupied {
+  background: white;
+  box-shadow: 0 2px 3px #56733e25;
+  touch-action: none;
+  cursor: grab;
+}
+#placementGrid .pet {
+  width: 80cqmin;
+}
+@media (hover: hover) {
+  #placementGrid button:hover {
+    box-shadow: inset 0 0 0 2px #ae9ef5;
+  }
+}
+#placementGrid .over,
+#placementGrid [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--purple);
+  background: #efebff;
+}
+#placementGrid .held {
+  opacity: 0.36;
+}
+.placement .gridGhost {
+  position: absolute;
+  translate: -50% -50%;
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 0.3em 0.22em #33257535);
+  scale: 1.18;
+}
+.placement #formationTip {
+  grid-area: hint;
+  display: grid;
+  align-content: center;
+  min-height: 3em;
+  line-height: 1.5;
+  font-size: 0.83em;
+  color: #686780;
+}
+.placement #formationTip strong {
+  color: var(--deep);
+}
+.placement #saveFormation {
+  grid-area: save;
+}
+@media (max-width: 540px) {
+  .panel.placement {
+    padding: 1em 0.8em;
+  }
+  .placement .dismiss {
+    top: 0.68em;
+    right: 0.72em;
+  }
+  .placement #formationTip {
+    font-size: 0.78em;
+  }
+}
+/* 横屏手机把操作区放到棋盘一侧，避免挤扁格子。 */
+@media (max-height: 610px) and (min-width: 540px) {
+  .panel.placement[open] {
+    width: min(97vw, calc(104dvh + 14em));
+    height: 96dvh;
+    max-height: 96dvh;
+    padding: 0.75em;
+    gap: 0.55em 1em;
+    grid-template-columns: minmax(0, 1fr) 12em;
+    grid-template-rows: auto 1fr auto auto;
+    grid-template-areas: 'field title' 'field switch' 'field hint' 'field save';
+  }
+  .placement #modalTitle {
+    text-align: left;
+    font-size: 1.15em;
+    align-self: center;
+    padding: 0.18em 0.45em;
+  }
+  .placement .dismiss {
+    top: 0.68em;
+    right: 0.65em;
+  }
+  .formationSwitch {
+    align-self: center;
+    flex-direction: column;
+  }
+  .placement #formationTip {
+    padding: 0 0.5em;
+    min-height: 3.25em;
+  }
+  #placementGrid {
+    padding: 0.3em;
+  }
+}

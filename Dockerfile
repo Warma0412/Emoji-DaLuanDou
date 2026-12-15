@@ -1,8 +1,8 @@
 FROM nginx:alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY . /usr/share/nginx/html/
+COPY index.html style.css placement.css /usr/share/nginx/dango/
+COPY js/ /usr/share/nginx/dango/js/
+COPY assets/ /usr/share/nginx/dango/assets/
 
 EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]

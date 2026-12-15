@@ -1,241 +1,612 @@
-/**
- * config.js - 动物数据库 & 游戏常量 v2.3
- * 全新职业分类 + 重做数值体系 + 百分比减伤防御
- */
+/* 射程按中心距离计算，移速以每秒为单位，出手间隔对齐 50 毫秒模拟步长。 */
+(() => {
+  'use strict';
+  const animals = {};
+  function define(id, name, role, cost, atk, hp, speed, range, interval, projectile, skill, desc) {
+    const tier = cost <= 4 ? '普通' : cost <= 8 ? '稀有' : cost <= 16 ? '精英' : '神兽';
+    animals[id] = { name, role, cost, tier, atk, hp, speed, range, interval, projectile, skill, desc };
+  }
 
-export const TIER_PRICES = {1: 1, 2: 3, 3: 10, 4: 30, 5: 100, 6: 300, 7: 1000, 8: 2000, 9: 6000, 10: 20000};
-export const BATTLE_TIME_LIMIT = 60;
-export const MAX_ARMY_SIZE = 100;
+  define(
+    'dog',
+    '小狗',
+    '战士',
+    3,
+    4,
+    20,
+    146,
+    97,
+    1150,
+    null,
+    '汪汪冲锋',
+    '首次扑击额外造成 4 点伤害，扑向远程对手时改为额外造成 7 点。'
+  );
+  define(
+    'bunny',
+    '兔子',
+    '辅助',
+    4,
+    3,
+    15,
+    126,
+    995,
+    1600,
+    'carrot',
+    '萝卜加餐',
+    '首次有己方伙伴生命低于七成，给生命比例最低的一位恢复 12 点生命。'
+  );
+  define(
+    'cat',
+    '橘猫',
+    '射手',
+    4,
+    3,
+    14,
+    132,
+    1230,
+    1950,
+    'yarn',
+    '毛线飞球',
+    '首团毛线额外造成 3 点伤害，之后每隔一团再次强化。'
+  );
+  define(
+    'chick',
+    '小鸡',
+    '辅助',
+    1,
+    1,
+    4,
+    139,
+    91,
+    1150,
+    null,
+    '啾啾打气',
+    '开场给最近的非小鸡伙伴加 1 点攻击。每位伙伴只能接受一次打气。'
+  );
+  define(
+    'panda',
+    '熊猫',
+    '坦克',
+    6,
+    7,
+    44,
+    116,
+    116,
+    1450,
+    null,
+    '竹叶野餐',
+    '生命首次降到六成或以下，给全队在场伙伴各恢复 5 点生命。'
+  );
+  define(
+    'fox',
+    '狐狸',
+    '战士',
+    5,
+    6,
+    30,
+    166,
+    101,
+    950,
+    null,
+    '灵巧闪身',
+    '首次被直接击中只受 1 点伤害，此后出手间隔缩至 0.7 秒。'
+  );
+  define(
+    'pig',
+    '小猪',
+    '坦克',
+    3,
+    3,
+    24,
+    109,
+    104,
+    1400,
+    null,
+    '弹弹肚皮',
+    '首次被直接击中减伤 4 点，此后被投射物直接击中减伤 2 点，至少受到 1 点。'
+  );
+  define(
+    'frog',
+    '青蛙',
+    '辅助',
+    4,
+    3,
+    16,
+    121,
+    1020,
+    1550,
+    'bubble',
+    '泡泡雨',
+    '首次命中使目标攻击降低 3 点，最低降到 1。'
+  );
+  define(
+    'bear',
+    '棕熊',
+    '战士',
+    8,
+    10,
+    53,
+    123,
+    120,
+    1300,
+    null,
+    '蜂蜜力量',
+    '生命首次降到七成或以下，自身攻击增加 6 点。'
+  );
+  define(
+    'penguin',
+    '企鹅',
+    '辅助',
+    5,
+    7,
+    31,
+    142,
+    102,
+    1200,
+    null,
+    '滑冰接力',
+    '开场让自己和最近的一位队友出手间隔缩短约两成，同一伙伴只加速一次。'
+  );
+  define(
+    'koala',
+    '考拉',
+    '辅助',
+    3,
+    3,
+    15,
+    116,
+    100,
+    1250,
+    null,
+    '暖暖抱抱',
+    '开场给最近的另一位伙伴增加 10 点生命和生命上限。'
+  );
+  define(
+    'hamster',
+    '仓鼠',
+    '战士',
+    2,
+    2,
+    11,
+    154,
+    91,
+    750,
+    null,
+    '坚果蓄力',
+    '前两次扑击前各增加 1 点攻击，效果持续到战斗结束。'
+  );
+  define(
+    'hedgehog',
+    '刺猬',
+    '坦克',
+    4,
+    4,
+    29,
+    112,
+    99,
+    1350,
+    null,
+    '尖尖反刺',
+    '受到近战攻击时反弹所受伤害的一半，向上取整。'
+  );
+  define(
+    'horse',
+    '小马',
+    '战士',
+    6,
+    8,
+    41,
+    169,
+    107,
+    1150,
+    null,
+    '疾驰冲锋',
+    '首次冲撞把目标推开 160，额外造成 8 点伤害。'
+  );
+  define(
+    'kangaroo',
+    '袋鼠',
+    '战士',
+    7,
+    8,
+    40,
+    149,
+    116,
+    1050,
+    null,
+    '弹跳飞踢',
+    '每出手 2 次，第 2 次把目标踢退 125，额外造成 8 点伤害。'
+  );
+  define(
+    'turtle',
+    '陆龟',
+    '坦克',
+    8,
+    6,
+    60,
+    102,
+    108,
+    1500,
+    null,
+    '缩壳抵挡',
+    '首次生命归零时保留 1 点生命，躲进壳里免伤 3 秒。'
+  );
+  define(
+    'lion',
+    '狮子',
+    '战士',
+    14,
+    15,
+    73,
+    137,
+    124,
+    1250,
+    null,
+    '狮吼威吓',
+    '首次扑击将周围 315 内对手的攻击降低 3 点，最低降到 1。范围内的其他对手另受 8 点伤害。'
+  );
+  define(
+    'tiger',
+    '老虎',
+    '战士',
+    15,
+    16,
+    81,
+    155,
+    119,
+    1000,
+    null,
+    '猛虎追击',
+    '首次扑击额外造成 6 点伤害。对生命不超过四成的目标，每次扑击额外造成 18 点，二者不叠加。'
+  );
+  define(
+    'polar',
+    '北极熊',
+    '坦克',
+    16,
+    16,
+    104,
+    120,
+    128,
+    1150,
+    null,
+    '冰掌封冻',
+    '首次拍击冻结目标 2 秒，之后每出手 3 次再冻结一次。冻结时无法移动或出手。'
+  );
+  define(
+    'octopus',
+    '章鱼',
+    '射手',
+    9,
+    8,
+    26,
+    119,
+    1160,
+    1600,
+    'drop',
+    '墨汁缠绕',
+    '首次泼墨将目标及其周围 185 内的对手定身 1 秒，之后每出手 3 次再次缠绕。'
+  );
+  define(
+    'spider',
+    '蜘蛛',
+    '射手',
+    5,
+    4,
+    19,
+    115,
+    1220,
+    1600,
+    'web',
+    '蛛网减速',
+    '首次命中让目标下一次出手后的等待时间加倍。'
+  );
+  define(
+    'butterfly',
+    '蝴蝶',
+    '辅助',
+    7,
+    4,
+    22,
+    132,
+    1090,
+    1450,
+    'blossom',
+    '花粉轻抚',
+    '每朵花命中时，给己方生命比例最低的一位恢复 6 点生命。每只蝴蝶最多治疗 4 次。'
+  );
+  define(
+    'crab',
+    '螃蟹',
+    '刺客',
+    6,
+    6,
+    31,
+    211,
+    110,
+    1050,
+    null,
+    '横行夹击',
+    '开场用 2.2 秒绕到对面同一格，优先靠近远程对手。首次命中钳住目标 2.2 秒，令其无法移动和出手。'
+  );
+  define(
+    'lobster',
+    '龙虾',
+    '刺客',
+    11,
+    11,
+    46,
+    208,
+    114,
+    1150,
+    null,
+    '双钳突袭',
+    '开场用 1.95 秒绕到对面同一格，优先靠近远程对手。首次夹击额外造成 6 点伤害，对远程改为额外造成 10 点。'
+  );
+  define(
+    'dragon',
+    '巨龙',
+    '射手',
+    24,
+    20,
+    91,
+    116,
+    940,
+    2250,
+    'fire',
+    '烈焰龙息',
+    '每次龙息对目标周围 115 内的其他对手造成 3 点伤害。所有命中者每秒再受 2 点灼伤，持续 3 秒。'
+  );
+  define(
+    'unicorn',
+    '独角兽',
+    '辅助',
+    20,
+    15,
+    69,
+    143,
+    122,
+    1000,
+    null,
+    '星光复苏',
+    '首次生命归零时满血复活，为其他在场伙伴各恢复 20 点生命。'
+  );
 
-// 金币模式配置
-export const MONEY_MODES = {
-    poor:   { name: '贫穷', emoji: '🪙', min: 10,    max: 150,   color: '#7f8c8d' },
-    normal: { name: '普通', emoji: '💰', min: 300,   max: 1000,  color: '#3498db' },
-    rich:   { name: '富裕', emoji: '💎', min: 1500,  max: 8000,  color: '#f1c40f' },
-    tycoon: { name: '富豪', emoji: '👑', min: 15000, max: 25000, color: '#e74c3c' },
-    random: { name: '随机', emoji: '🎲', min: 0,     max: 0,     color: '#9b59b6' }
-};
+  // 各价位平滑递增，巨龙单独保留大体型。
+  function bodyScale({ id }) {
+    const { cost } = animals[id];
+    if (cost <= 4) return 0.52 + (cost - 1) * 0.05;
+    if (cost <= 8) return 0.72 + (cost - 5) * 0.035;
+    if (cost <= 20) return 0.85 + (cost - 9) * 0.017;
+    return 1.28;
+  }
+  function stats({ id }) {
+    return { ...animals[id], size: bodyScale({ id }) };
+  }
+  // 每一区域五站。场景编号与关卡进度分开，方便在同一片风景里安排不同的对手。
+  const chapters = [
+    { name: '风车草原', land: 'meadow', icon: 'seedling' },
+    { name: '蜜糖果园', land: 'orchard', icon: 'apple' },
+    { name: '泡泡海岸', land: 'beach', icon: 'shell' },
+    { name: '星月山谷', land: 'valley', icon: 'moon' },
+  ];
+  function stage(name, scene, budget, squad, ids, topic, hint, picks) {
+    return {
+      name,
+      scene,
+      budget,
+      squad,
+      team: ids.split(' ').map((id) => ({ id })),
+      topic,
+      hint,
+      picks: picks.split(' '),
+    };
+  }
+  const stages = [
+    stage(
+      '风车草甸',
+      0,
+      12,
+      '春游小队',
+      'pig chick frog',
+      '前排与后排',
+      '小猪在前面挡伤害，青蛙就能安心吐泡泡。给自己的射手也配一位近战伙伴吧。',
+      'dog cat'
+    ),
+    stage(
+      '苜蓿山坡',
+      1,
+      14,
+      '仓鼠兄弟',
+      'hamster hamster koala frog',
+      '先手压制',
+      '仓鼠头两次扑击都会加攻。试试在它们跑过来之前，先用远程伙伴消耗生命。',
+      'spider cat'
+    ),
+    stage(
+      '雏菊小径',
+      0,
+      16,
+      '刺刺三兄弟',
+      'hedgehog hedgehog hedgehog',
+      '避开反伤',
+      '刺猬只会反弹近战伤害。让橘猫和蜘蛛从远处出手，毛线球和蛛网都不怕尖刺。',
+      'cat spider'
+    ),
+    stage(
+      '云朵牧场',
+      1,
+      18,
+      '小猪护卫队',
+      'pig pig spider cat',
+      '突破盾墙',
+      '小猪能抵挡投射物。让狐狸贴身快攻，或让螃蟹绕过前排，钳住后面的射手。',
+      'fox crab'
+    ),
+    stage(
+      '蜂蜜山岗',
+      0,
+      20,
+      '棕熊巡逻队',
+      'bear pig spider hamster',
+      '应对反扑',
+      '棕熊受伤后攻击会变强。用青蛙削弱它，给前排配上能及时急救的兔子。',
+      'frog bunny'
+    ),
 
-// 职业配置
-export const CLASS_CONFIG = {
-    '远程': { badge: '🏹', color: '#3498db', desc: '高射程·低血防' },
-    '肉盾': { badge: '🛡️', color: '#e67e22', desc: '高血防·低伤害' },
-    '战士': { badge: '⚔️', color: '#e74c3c', desc: '攻守均衡' },
-    '刺客': { badge: '🗡️', color: '#9b59b6', desc: '高伤害·可绕后' },
-    '神兽': { badge: '👑', color: '#f1c40f', desc: '全面碾压' }
-};
+    stage(
+      '蜜糖果园',
+      2,
+      22,
+      '追风小队',
+      'horse fox pig spider chick',
+      '拦住冲锋',
+      '小马会把最先遇到的伙伴撞开。多安排一位前排，让狐狸没法顺着缺口扑向射手。',
+      'pig panda'
+    ),
+    stage(
+      '竹叶茶园',
+      3,
+      24,
+      '竹叶野餐团',
+      'panda panda butterfly bunny',
+      '集中火力',
+      '熊猫生命降到六成就会给全队加血。集中火力先打倒一只，别让两只熊猫轮流把血补满。',
+      'horse cat'
+    ),
+    stage(
+      '毛线果铺',
+      2,
+      26,
+      '全员橘猫',
+      'cat cat cat cat cat cat',
+      '绕后突袭',
+      '六团毛线球一起飞来，很难扛住。用小猪挡住齐射，再让龙虾从后排绕到橘猫身边。',
+      'pig lobster'
+    ),
+    stage(
+      '橘子山丘',
+      3,
+      28,
+      '跳跳接力队',
+      'kangaroo penguin cat pig bear',
+      '打断连击',
+      '企鹅给邻近的伙伴提速，袋鼠每两脚就能踢退目标。用蜘蛛拖慢出手，再让坦克稳住前排。',
+      'spider turtle'
+    ),
+    stage(
+      '金穗广场',
+      2,
+      32,
+      '狮王仪仗队',
+      'lion hedgehog pig cat spider',
+      '分散站位',
+      '狮子第一声吼会削弱周围的伙伴。手动摆位时把前排上下拉开，留一只坦克在正中接招。',
+      'turtle cat'
+    ),
 
-/**
- * 防御公式（百分比减伤）: reduction = def / (def + 100)
- * def=50 → 33%减伤, def=100 → 50%减伤, def=200 → 67%减伤
- * 最低也会受到 5% 的基础伤害（防御再高不免疫）
- */
-export function calcDamageReduction(def) {
-    const reduction = def / (def + 100);
-    return Math.min(reduction, 0.95); // 最多减伤95%
-}
+    stage(
+      '泡泡海岸',
+      4,
+      36,
+      '潮汐小队',
+      'turtle bunny crab octopus spider',
+      '保护后排',
+      '螃蟹会绕到你这边，陆龟又能缩壳拖时间。多带一位近战伙伴，别让后排落单。',
+      'bear panda'
+    ),
+    stage(
+      '钳子浅滩',
+      5,
+      40,
+      '全员刺客',
+      'lobster lobster crab crab crab',
+      '反制刺客',
+      '对面全是刺客，龙虾还会对远程打出额外伤害。试一支全近战队伍，让它们一落地就撞上硬茬。',
+      'bear polar'
+    ),
+    stage(
+      '贝壳沙滩',
+      4,
+      44,
+      '冰浪突击队',
+      'polar penguin tiger pig chick',
+      '掩护残血',
+      '北极熊冻住前排，老虎对残血伙伴有额外伤害。让陆龟顶住第一轮，再用兔子或蝴蝶及时回血。',
+      'turtle bunny'
+    ),
+    stage(
+      '墨汁海湾',
+      5,
+      48,
+      '深海画家',
+      'octopus octopus turtle penguin butterfly dog cat',
+      '躲开定身',
+      '两只章鱼会定住一片伙伴。把近战分到上下两侧，或让长射程的橘猫站在后方持续输出。',
+      'cat lobster'
+    ),
+    stage(
+      '珊瑚灯塔',
+      4,
+      52,
+      '双钳守卫',
+      'lobster lobster panda turtle octopus cat pig',
+      '前后夹击',
+      '两只龙虾会先冲到后排。把射手放在中间，两翼留近战护卫，再派刺客干扰章鱼。',
+      'panda crab'
+    ),
 
-// ===== 全新动物数据库 =====
-// 数值直接写死，已按职业和tier精心平衡
-// hp: 生命, atk: 攻击, def: 防御(百分比减伤), spd: 攻速, range: 射程, ms: 移速
+    stage(
+      '星光花田',
+      6,
+      54,
+      '复苏花园',
+      'unicorn bear panda chick lobster spider',
+      '两次生命',
+      '独角兽第一次倒下时会复活并治疗同伴。让老虎追击残血，争取在复活前先减掉几名对手。',
+      'tiger lobster'
+    ),
+    stage(
+      '萤火山道',
+      7,
+      58,
+      '龙息哨兵',
+      'dragon turtle pig spider cat crab chick dog',
+      '避开龙息',
+      '龙息会溅射并留下灼伤。手动把前排隔开一格，用刺客绕到后方，让巨龙少喷几次火。',
+      'lobster crab'
+    ),
+    stage(
+      '霜星湖畔',
+      6,
+      62,
+      '冰火搭档',
+      'polar dragon octopus penguin spider pig',
+      '破冰突围',
+      '北极熊和章鱼拖住前排，巨龙趁机喷火。分散近战，再让龙虾和螃蟹去后方牵制射手。',
+      'lobster crab'
+    ),
+    stage(
+      '弦月之门',
+      7,
+      66,
+      '月门骑士团',
+      'unicorn lion lobster polar cat chick',
+      '双线防守',
+      '狮吼会削弱扎堆的近战，龙虾又会绕后。分开两翼，让耐打的伙伴保护一侧的远程主力。',
+      'turtle unicorn'
+    ),
+    stage(
+      '月亮山谷',
+      7,
+      76,
+      '星月守护者',
+      'dragon unicorn crab turtle cat pig bunny butterfly',
+      '决胜山谷',
+      '兔子和蝴蝶负责治疗，独角兽还会复活。分散前排扛住龙息，突袭后方的治疗伙伴，给主力争取时间。',
+      'dragon lobster'
+    ),
+  ];
 
-export const ANIMAL_DB = {
-    // =================== TIER 1 (1G) ===================
-    "🐜": {name: "蚂蚁", tier: 1, class: "战士",
-        hp: 22, atk: 6, def: 3, spd: 2.0, range: 30, ms: 1.2,
-        skill: null, skillDesc: ""},
-    "🕷️": {name: "蜘蛛", tier: 1, class: "远程",
-        hp: 12, atk: 7, def: 1, spd: 1.4, range: 400, ms: 0.9,
-        skill: "减速", skillDesc: "降低目标50%攻速3秒"},
-    "🐌": {name: "蜗牛", tier: 1, class: "肉盾",
-        hp: 40, atk: 2, def: 12, spd: 0.5, range: 25, ms: 0.3,
-        skill: null, skillDesc: ""},
-    "🦂": {name: "蝎子", tier: 1, class: "刺客",
-        hp: 15, atk: 10, def: 2, spd: 1.0, range: 45, ms: 1.0,
-        skill: "剧毒", skillDesc: "使目标每秒损失3HP，持续5秒"},
-    "🦋": {name: "蝴蝶", tier: 1, class: "远程",
-        hp: 10, atk: 5, def: 0, spd: 1.8, range: 420, ms: 1.6,
-        skill: null, skillDesc: ""},
-    "🐛": {name: "毛虫", tier: 1, class: "肉盾",
-        hp: 35, atk: 3, def: 8, spd: 0.6, range: 25, ms: 0.5,
-        skill: null, skillDesc: ""},
-    "🦗": {name: "蟋蟀", tier: 1, class: "战士",
-        hp: 18, atk: 7, def: 2, spd: 2.5, range: 35, ms: 1.5,
-        skill: null, skillDesc: ""},
-    "🦟": {name: "蚊子", tier: 1, class: "刺客",
-        hp: 8, atk: 9, def: 0, spd: 3.0, range: 40, ms: 3.6,
-        skill: "吸血", skillDesc: "造成伤害的80%转为生命"},
-
-    // =================== TIER 2 (3G) ===================
-    "🐭": {name: "老鼠", tier: 2, class: "刺客",
-        hp: 30, atk: 18, def: 3, spd: 2.2, range: 35, ms: 1.8,
-        skill: null, skillDesc: ""},
-    "🐰": {name: "兔子", tier: 2, class: "战士",
-        hp: 45, atk: 14, def: 5, spd: 2.0, range: 45, ms: 2.2,
-        skill: "闪避", skillDesc: "40%概率闪避攻击"},
-    "🦔": {name: "刺猬", tier: 2, class: "肉盾",
-        hp: 70, atk: 8, def: 20, spd: 1.0, range: 30, ms: 0.8,
-        skill: "反刺", skillDesc: "反弹30%近战伤害"},
-    "🦇": {name: "蝙蝠", tier: 2, class: "远程",
-        hp: 22, atk: 15, def: 2, spd: 2.5, range: 410, ms: 2.0,
-        skill: null, skillDesc: ""},
-    "🦦": {name: "水獭", tier: 2, class: "战士",
-        hp: 50, atk: 16, def: 6, spd: 1.8, range: 50, ms: 1.6,
-        skill: null, skillDesc: ""},
-    "🦐": {name: "虾", tier: 2, class: "远程",
-        hp: 18, atk: 20, def: 1, spd: 3.0, range: 430, ms: 1.2,
-        skill: "连击", skillDesc: "连续攻击2次"},
-    "🦪": {name: "牡蛎", tier: 2, class: "肉盾",
-        hp: 100, atk: 4, def: 30, spd: 0.3, range: 20, ms: 0.3,
-        skill: null, skillDesc: ""},
-
-    // =================== TIER 3 (10G) ===================
-    "🐱": {name: "家猫", tier: 3, class: "刺客",
-        hp: 55, atk: 35, def: 5, spd: 2.5, range: 45, ms: 2.0,
-        skill: "暴击", skillDesc: "35%概率造成3倍伤害"},
-    "🦊": {name: "狐狸", tier: 3, class: "刺客",
-        hp: 50, atk: 32, def: 4, spd: 2.2, range: 50, ms: 2.0,
-        skill: "狡猾", skillDesc: "生命低于30%时移速和攻速翻倍"},
-    "🐷": {name: "家猪", tier: 3, class: "肉盾",
-        hp: 160, atk: 18, def: 25, spd: 1.0, range: 40, ms: 1.0,
-        skill: null, skillDesc: ""},
-    "🦘": {name: "袋鼠", tier: 3, class: "战士",
-        hp: 90, atk: 30, def: 8, spd: 1.8, range: 55, ms: 1.8,
-        skill: "飞踢", skillDesc: "每3次攻击造成4倍伤害并击退"},
-    "🦚": {name: "孔雀", tier: 3, class: "远程",
-        hp: 45, atk: 28, def: 3, spd: 1.6, range: 450, ms: 1.2,
-        skill: null, skillDesc: ""},
-    "🐧": {name: "企鹅", tier: 3, class: "肉盾",
-        hp: 120, atk: 22, def: 18, spd: 1.2, range: 40, ms: 1.0,
-        skill: "严寒", skillDesc: "攻击20%概率冻结1秒"},
-    "🐡": {name: "河豚", tier: 3, class: "肉盾",
-        hp: 110, atk: 20, def: 30, spd: 0.8, range: 35, ms: 0.8,
-        skill: "膨胀", skillDesc: "受到攻击反弹40%伤害"},
-
-    // =================== TIER 4 (30G) ===================
-    "🐶": {name: "家犬", tier: 4, class: "战士",
-        hp: 180, atk: 50, def: 18, spd: 1.8, range: 55, ms: 1.8,
-        skill: "忠诚", skillDesc: "友军死亡时攻击+50%"},
-    "🐴": {name: "马", tier: 4, class: "战士",
-        hp: 170, atk: 55, def: 15, spd: 1.6, range: 60, ms: 2.8,
-        skill: "冲锋", skillDesc: "首次攻击3倍伤害并击退"},
-    "🐃": {name: "水牛", tier: 4, class: "肉盾",
-        hp: 320, atk: 30, def: 55, spd: 0.8, range: 50, ms: 1.0,
-        skill: null, skillDesc: ""},
-    "🦭": {name: "海狮", tier: 4, class: "肉盾",
-        hp: 250, atk: 25, def: 35, spd: 1.2, range: 45, ms: 1.2,
-        skill: "表演", skillDesc: "吸引周围敌人攻击自己"},
-    "🦀": {name: "螃蟹", tier: 4, class: "刺客",
-        hp: 140, atk: 60, def: 40, spd: 1.4, range: 40, ms: 1.2,
-        skill: "绕后", skillDesc: "开局5秒后瞬移到敌后"},
-    "🦞": {name: "龙虾", tier: 4, class: "刺客",
-        hp: 130, atk: 75, def: 15, spd: 1.5, range: 45, ms: 1.4,
-        skill: "绕后", skillDesc: "开局5秒后瞬移到敌后"},
-    "🐙": {name: "章鱼", tier: 4, class: "远程",
-        hp: 100, atk: 40, def: 8, spd: 1.5, range: 460, ms: 1.2,
-        skill: "缠绕", skillDesc: "40%概率定身目标2秒"},
-
-    // =================== TIER 5 (100G) ===================
-    "🐗": {name: "野猪", tier: 5, class: "战士",
-        hp: 380, atk: 110, def: 30, spd: 1.6, range: 60, ms: 2.0,
-        skill: "狂暴", skillDesc: "生命低于50%攻速翻倍"},
-    "🦬": {name: "野牛", tier: 5, class: "肉盾",
-        hp: 650, atk: 60, def: 80, spd: 0.9, range: 55, ms: 1.4,
-        skill: "践踏", skillDesc: "周围100范围造成100伤害"},
-    "🦅": {name: "鹰", tier: 5, class: "远程",
-        hp: 160, atk: 100, def: 8, spd: 2.0, range: 485, ms: 2.4,
-        skill: null, skillDesc: ""},
-    "🐍": {name: "蛇", tier: 5, class: "刺客",
-        hp: 220, atk: 130, def: 12, spd: 2.2, range: 50, ms: 2.0,
-        skill: "剧毒", skillDesc: "每秒损失15HP，持续5秒"},
-    "🐢": {name: "陆龟", tier: 5, class: "肉盾",
-        hp: 900, atk: 30, def: 120, spd: 0.4, range: 30, ms: 0.4,
-        skill: "无敌", skillDesc: "抵挡致命伤害并无敌3秒"},
-    "🦎": {name: "蜥蜴", tier: 5, class: "战士",
-        hp: 300, atk: 95, def: 25, spd: 1.8, range: 55, ms: 2.0,
-        skill: "再生", skillDesc: "每秒恢复20HP"},
-    "🐸": {name: "牛蛙", tier: 5, class: "远程",
-        hp: 180, atk: 85, def: 10, spd: 1.8, range: 470, ms: 1.4,
-        skill: "长舌", skillDesc: "将敌人拉至面前并眩晕"},
-
-    // =================== TIER 6 (300G) ===================
-    "🐺": {name: "狼", tier: 6, class: "刺客",
-        hp: 500, atk: 220, def: 30, spd: 2.4, range: 55, ms: 2.8,
-        skill: "狼群", skillDesc: "周围每有1只狼伤害+20%"},
-    "🐻": {name: "黑熊", tier: 6, class: "战士",
-        hp: 850, atk: 200, def: 60, spd: 1.4, range: 65, ms: 1.6,
-        skill: "暴击", skillDesc: "40%概率3.5倍伤害并眩晕"},
-    "🐊": {name: "鳄鱼", tier: 6, class: "肉盾",
-        hp: 1100, atk: 140, def: 90, spd: 1.0, range: 55, ms: 1.4,
-        skill: "翻滚", skillDesc: "范围伤害50%溅射并吸血"},
-    "🦈": {name: "鲨鱼", tier: 6, class: "刺客",
-        hp: 550, atk: 260, def: 25, spd: 2.2, range: 60, ms: 2.6,
-        skill: "血怒", skillDesc: "目标低于50%血量伤害翻倍"},
-
-    // =================== TIER 7 (1000G) ===================
-    "🦁": {name: "狮子", tier: 7, class: "战士",
-        hp: 1500, atk: 350, def: 80, spd: 1.8, range: 70, ms: 2.4,
-        skill: "威吓", skillDesc: "周围敌人攻击-40%"},
-    "🐅": {name: "豹子", tier: 7, class: "刺客",
-        hp: 900, atk: 500, def: 35, spd: 2.0, range: 50, ms: 3.2,
-        skill: "潜行", skillDesc: "前5秒隐身，首次攻击5倍伤害"},
-    "🦏": {name: "犀牛", tier: 7, class: "肉盾",
-        hp: 2200, atk: 250, def: 150, spd: 0.8, range: 60, ms: 1.8,
-        skill: "冲撞", skillDesc: "路径上敌人受到300伤害并击退"},
-    "🦛": {name: "河马", tier: 7, class: "肉盾",
-        hp: 2500, atk: 200, def: 130, spd: 1.0, range: 55, ms: 1.6,
-        skill: "吞噬", skillDesc: "秒杀低于25%血量的敌人"},
-
-    // =================== TIER 8 (2000G) ===================
-    "🐯": {name: "成年虎", tier: 8, class: "战士",
-        hp: 2800, atk: 600, def: 100, spd: 2.0, range: 75, ms: 2.6,
-        skill: "处决", skillDesc: "对低于35%血量敌人直接秒杀"},
-    "🐻‍❄️": {name: "北极熊", tier: 8, class: "肉盾",
-        hp: 4200, atk: 350, def: 200, spd: 1.2, range: 65, ms: 1.8,
-        skill: "冰封", skillDesc: "50%概率冻结3秒，冻结敌人受伤翻倍"},
-    "🦣": {name: "猛犸象", tier: 8, class: "肉盾",
-        hp: 5500, atk: 300, def: 250, spd: 0.5, range: 55, ms: 1.2,
-        skill: "地震", skillDesc: "每5秒范围200伤害并眩晕"},
-    "🐲": {name: "湾鳄", tier: 8, class: "刺客",
-        hp: 2000, atk: 800, def: 60, spd: 1.5, range: 55, ms: 2.2,
-        skill: "伏击", skillDesc: "静止时隐身，首次攻击10倍伤害"},
-
-    // =================== TIER 9 (6000G) ===================
-    "🐘": {name: "非洲象", tier: 9, class: "肉盾",
-        hp: 12000, atk: 600, def: 400, spd: 0.6, range: 80, ms: 1.4,
-        skill: "毁灭", skillDesc: "前方大范围双倍伤害并击退"},
-    "🐋": {name: "虎鲸", tier: 9, class: "战士",
-        hp: 7000, atk: 1000, def: 150, spd: 1.5, range: 80, ms: 2.4,
-        skill: "召唤", skillDesc: "每5次攻击召唤2个50%属性分身（上限4只）"},
-    "🦕": {name: "霸王龙", tier: 9, class: "刺客",
-        hp: 5000, atk: 1600, def: 100, spd: 1.2, range: 70, ms: 2.0,
-        skill: "暴君", skillDesc: "无视防御造成真实伤害"},
-
-    // =================== TIER 10 (20000G) ===================
-    "🐉": {name: "龙", tier: 10, class: "神兽",
-        hp: 30000, atk: 2200, def: 500, spd: 1.5, range: 280, ms: 3.0,
-        skill: "龙息", skillDesc: "持续喷射火焰，范围持续伤害"},
-    "🦄": {name: "独角兽", tier: 10, class: "神兽",
-        hp: 28000, atk: 1500, def: 400, spd: 2.0, range: 200, ms: 3.2,
-        skill: "复活", skillDesc: "死亡满血复活，治疗全场友军"}
-};
-
-// 投射物类型配置
-export const PROJECTILE_TYPES = {
-    'normal': {emoji: '⚡', speed: 12},
-    'fire':   {emoji: '🔥', speed: 10},
-    'ice':    {emoji: '❄️', speed: 8},
-    'arrow':  {emoji: '🏹', speed: 14},
-    'poison': {emoji: '☠️', speed: 6}
-};
-
-// 远程单位（射程 > 200 的都走投射物）
-export const RANGED_UNITS = ['蜘蛛', '蝴蝶', '蝙蝠', '虾', '孔雀', '章鱼', '鹰', '牛蛙', '龙', '虎鲸', '独角兽'];
-
-// 技能型单位（不普攻，靠技能输出）
-export const SKILL_ONLY_UNITS = ['猛犸象', '龙'];
-
-// 分身上限
-export const MAX_CLONES = 4;
-export const CLONE_ATTACK_INTERVAL = 5;
-export const CLONE_STAT_RATIO = 0.5;
+  globalThis.Dango = { animals, stages, chapters, stats, bodyScale };
+})();

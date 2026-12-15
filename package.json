@@ -1,12 +1,13 @@
 {
-  "name": "emoji-battle-arena",
-  "version": "2.0.0",
-  "description": "Emoji Battle Arena - 动物斗兽场",
+  "name": "dango-squad",
+  "version": "8.0.0",
+  "description": "团子小队 · Emoji 休闲动物自动对战",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node --test",
+    "build": "node tools/build.js"
   },
-  "author": "",
   "license": "MIT"
 }
