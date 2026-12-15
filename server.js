@@ -69,5 +69,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   const address = host.includes(':') ? '[' + host + ']' : host;
-  console.log('团子小队 http://' + address + ':' + server.address().port + '/');
+  console.log('Emoji大乱斗 http://' + address + ':' + server.address().port + '/');
 });

@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-GAME = (Path(__file__).resolve().parents[1] / "dist" / "团子小队.html").as_uri()
+GAME = (Path(__file__).resolve().parents[1] / "dist" / "Emoji大乱斗.html").as_uri()
 CHICK = '.card[data-id="chick"]'
 DRAGON = '.card[data-id="dragon"]'
 
@@ -82,7 +82,7 @@ def check_modes(browser, width, height, budget):
             const b=c.getBoundingClientRect()
             const pt=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
             return b.top>=0 && b.bottom<=innerHeight && b.left>=0 && b.right<=innerWidth && c.contains(pt) &&
-              c.querySelector('.roleIcon svg') && c.dataset.role===Dango.animals[c.dataset.id].role
+              c.querySelector('.roleIcon svg') && c.dataset.role===EmojiDaLuanDou.animals[c.dataset.id].role
           })
         }"""), p.viewport_size
         for selector in ["#batch", "#fight", "#formation", "#clear", ".card:last-child"]:
@@ -99,7 +99,7 @@ def check_modes(browser, width, height, budget):
     assert p.locator("#fight").is_disabled()
     if mobile:
         touch(CHICK)
-        assert ev("Dango.animals.chick.skill") in p.locator("#modal").inner_text()
+        assert ev("EmojiDaLuanDou.animals.chick.skill") in p.locator("#modal").inner_text()
         assert ev("Journey.p.team.length") == 0
         act("close")
     click(CHICK)
@@ -112,8 +112,8 @@ def check_modes(browser, width, height, budget):
     act("close")
     auto = state()["slots"]
     assert ev("""() => {
-      const [a,b] = Dango.Formation.slots(Journey.p.team);
-      return Dango.Formation.point(a).x > Dango.Formation.point(b).x;
+      const [a,b] = EmojiDaLuanDou.Formation.slots(Journey.p.team);
+      return EmojiDaLuanDou.Formation.point(a).x > EmojiDaLuanDou.Formation.point(b).x;
     }""")
 
     # 手动拖到空位，再通过点选交换伙伴。未保存的更改在关闭时撤销。

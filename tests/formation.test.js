@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../js/config.js');
 require('../js/formation.js');
-const { animals, Formation: F } = globalThis.Dango;
+const { animals, Formation: F } = globalThis.EmojiDaLuanDou;
 const teamOf = (count, ids = ['dog']) =>
   Array.from({ length: count }, (_, i) => ({ id: ids[i % ids.length] }));
 

@@ -13,7 +13,7 @@ def play(browser, w, h, touch):
     page.on("console", lambda m: errors.append(m.text[:140]) if m.type == "error" else None)
     page.context.set_offline(True)
     page.set_default_timeout(4200)
-    page.goto(Path("dist/团子小队.html").resolve().as_uri())
+    page.goto(Path("dist/Emoji大乱斗.html").resolve().as_uri())
     ev = page.evaluate
     ev("document.fonts.ready")
 

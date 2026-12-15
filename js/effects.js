@@ -1,7 +1,7 @@
 /* 准备区和战斗共用一块画布。除界面外，进场、位移、投掷和反馈都跟随对局时间。 */
 (() => {
   'use strict';
-  const { animals, bodyScale } = Dango;
+  const { animals, bodyScale } = EmojiDaLuanDou;
   const el = (id) => document.getElementById(id);
   const canvas = el('fx'),
     ctx = canvas.getContext('2d');
@@ -112,7 +112,7 @@
   function arrange(a, b, f, entry, run) {
     const portrait = w < h;
     // 横向场地始终完整可见。竖屏用静态天空和草地填充，限制战斗区的纵向伸展。
-    const sx = Math.min(w, h * 2.48) / Dango.Formation.width;
+    const sx = Math.min(w, h * 2.48) / EmojiDaLuanDou.Formation.width;
     const sy = Math.min(h * 0.000455, w * 0.00056);
     const crowd = Math.max(0.34, Math.min(1, Math.pow(14 / a.units.length, 0.42)));
     const size = Math.min(w * (portrait ? 0.077 : 0.047), h * 0.079) * crowd;
@@ -370,7 +370,7 @@
     ctx.ellipse(
       u.x,
       u.y,
-      (span * Math.min(w, h * 2.48)) / Dango.Formation.width,
+      (span * Math.min(w, h * 2.48)) / EmojiDaLuanDou.Formation.width,
       span * Math.min(h * 0.000455, w * 0.00056),
       0,
       0,
@@ -416,7 +416,7 @@
       const x = Math.max(font, Math.min(w - font, (u.px ?? u.x) + u.size * (heal ? -0.42 : 0.44)));
       const y = u.y - u.size * (0.19 + 0.45 * (1 - (1 - t) ** 2));
       ctx.globalAlpha = clamp((1 - t) * 2.1);
-      ctx.font = `700 ${font}px Dango, sans-serif`;
+      ctx.font = `700 ${font}px EmojiDaLuanDou, sans-serif`;
       ctx.lineWidth = font * 0.23;
       ctx.lineJoin = 'round';
       ctx.textAlign = 'center';

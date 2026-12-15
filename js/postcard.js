@@ -4,7 +4,7 @@
 
   const ink = '#2f2c3c';
   const lilac = '#8470d9';
-  const family = 'Dango, "Microsoft YaHei", sans-serif';
+  const family = 'EmojiDaLuanDou, "Microsoft YaHei", sans-serif';
   const emojiFont = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji, sans-serif';
 
   async function portrait(id) {
@@ -58,7 +58,7 @@
   }
 
   function heading(ctx) {
-    label(ctx, 'Emoji 小队', 128, 172, 78, ink, 'left', 700);
+    label(ctx, 'Emoji大乱斗', 128, 172, 78, ink, 'left', 700);
     label(ctx, '月亮山谷', 1372, 172, 43, ink, 'right', 280);
     ctx.fillStyle = lilac;
     ctx.fill(new Path2D('M1158 149A24 24 0 1 0 1183 178A23 23 0 0 1 1158 149Z'));
@@ -105,7 +105,7 @@
     const units = [...counts].reverse().map(([id, count]) => ({ id, count }));
     const [images] = await Promise.all([
       Promise.all(units.map(({ id }) => portrait(id))),
-      document.fonts?.load('700 78px Dango').catch(() => {}),
+      document.fonts?.load('700 78px EmojiDaLuanDou').catch(() => {}),
     ]);
     const canvas = document.createElement('canvas');
     canvas.width = 1500;
@@ -127,7 +127,7 @@
       drawPet(ctx, unit, images[i], x, y, size, position * 0.035);
       label(
         ctx,
-        Dango.animals[unit.id].name + ' × ' + unit.count,
+        EmojiDaLuanDou.animals[unit.id].name + ' × ' + unit.count,
         x,
         y + size * 0.64,
         Math.min(40, rowHeight * 0.21),

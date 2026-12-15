@@ -9,7 +9,7 @@ import json
 solutions = json.loads(Path("tests/routes.json").read_text(encoding="utf-8"))
 out = Path(".local")
 out.mkdir(exist_ok=True)
-url = Path("dist/团子小队.html").resolve().as_uri()
+url = Path("dist/Emoji大乱斗.html").resolve().as_uri()
 errors = []
 with sync_playwright() as pw:
     b = pw.chromium.launch()
@@ -22,6 +22,10 @@ with sync_playwright() as pw:
     p.goto(url)
     run = p.evaluate
     run("document.fonts.ready")
+    assert p.locator("#back").text_content() == "Emoji大乱斗"
+    assert p.title() == "Emoji大乱斗 2.0"
+    assert p.locator("#home h1").text_content() == "Emoji大乱斗"
+    assert p.locator("#home .version").inner_text() == "v2.0"
 
     def click(action):
         selector = (
@@ -44,7 +48,7 @@ with sync_playwright() as pw:
         )
 
     def shot(name):
-        p.screenshot(path=out / ("v8-" + name + ".png"))
+        p.screenshot(path=out / ("Emoji大乱斗-2.0-" + name + ".png"))
 
     assert read()["state"] == "home"
     click("story")
@@ -147,7 +151,7 @@ with sync_playwright() as pw:
         else:
             click("#fight")
         if i == 16:
-            assert run("Dango.simulate(Journey.p.team,Dango.stages[16].team).events.some(e=>e.burn)")
+            assert run("EmojiDaLuanDou.simulate(Journey.p.team,EmojiDaLuanDou.stages[16].team).events.some(e=>e.burn)")
             run("async()=>{await advanceTime(9300);Effects.pause(true)}")
             shot("dragon")
         if i == len(solutions) - 1:
@@ -168,7 +172,8 @@ with sync_playwright() as pw:
     click("postcard")
     with p.expect_download() as d:
         p.click("#print a")
-    target = out / "v8-photo.png"
+    target = out / "Emoji大乱斗-2.0-photo.png"
+    assert d.value.suggested_filename == "Emoji大乱斗-月亮山谷-第1次.png"
     d.value.save_as(target)
     assert struct.unpack(">II", target.read_bytes()[16:24]) == (1500, 1000)
     click("return")

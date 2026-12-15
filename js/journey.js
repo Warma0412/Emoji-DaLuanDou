@@ -1,7 +1,8 @@
 /* 各模式共用一份价目表。故事模式只存准备阶段，中途关页可以从开战前继续。 */
 (() => {
   'use strict';
-  const { animals, stages, Formation } = Dango;
+  const { animals, stages, Formation } = EmojiDaLuanDou;
+  // 沿用旧版存档键。下方版本号只用于存档格式。
   const key = 'dango.journey.v1';
   const version = 3;
   const price = (id) => animals[id].cost;
@@ -55,7 +56,7 @@
     }
     return { price, member, refund, buy, sell, swap, clear };
   }
-  Dango.createRoster = createRoster;
+  EmojiDaLuanDou.createRoster = createRoster;
 
   function round(stage) {
     const { budget } = stages[stage];

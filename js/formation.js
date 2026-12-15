@@ -1,7 +1,7 @@
 /* 左列是我方后排，敌方沿战场中线镜像。每只动物独占一格，格号与种类无关。 */
 (() => {
   'use strict';
-  const { animals } = globalThis.Dango;
+  const { animals } = globalThis.EmojiDaLuanDou;
   const longestRange = Math.max(...Object.values(animals).map((a) => a.range));
   const sizeOf = (count = 0) => Math.max(7, Math.ceil((Math.sqrt(count) - 1) / 2) * 2 + 1);
   const valid = (n, count) => Number.isInteger(n) && n >= 0 && n < sizeOf(count) ** 2;
@@ -132,5 +132,5 @@
       return positions;
     return positions.map((s) => (s === from ? to : s === to ? from : s));
   }
-  globalThis.Dango.Formation = { point, slots, assign, move, valid, label, mirrorLabel, board, width: 3400 };
+  globalThis.EmojiDaLuanDou.Formation = { point, slots, assign, move, valid, label, mirrorLabel, board, width: 3400 };
 })();

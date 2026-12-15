@@ -6,7 +6,7 @@ require('../js/config.js');
 require('../js/formation.js');
 require('../js/game.js');
 
-const { animals, simulate } = Dango;
+const { animals, simulate } = EmojiDaLuanDou;
 const count = Number(process.argv[2] ?? 96);
 const seed = Number(process.argv[3] ?? 20261215);
 const order = process.argv.slice(4);
@@ -22,7 +22,7 @@ function makeBots(budget) {
   let state = seed ^ Math.imul(budget, 0x9e3779b1);
   math.random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
   const context = {
-    Dango: { ...Dango },
+    EmojiDaLuanDou: { ...EmojiDaLuanDou },
     Math: math,
     window: {},
     localStorage: {

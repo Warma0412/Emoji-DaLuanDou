@@ -1,7 +1,7 @@
 /* 同一台设备轮流选队，交接期间不暴露已确认的阵容。每场系列赛仅在当前页面内有效。 */
 (() => {
   'use strict';
-  const { stages, createRoster } = Dango;
+  const { stages, createRoster } = EmojiDaLuanDou;
   function createLocal(budget) {
     if (!Number.isInteger(budget) || budget < 1 || budget > 300)
       throw new RangeError('请选择 1 到 300 枚整数金币');
@@ -74,5 +74,5 @@
       next,
     };
   }
-  Dango.createLocal = createLocal;
+  EmojiDaLuanDou.createLocal = createLocal;
 })();

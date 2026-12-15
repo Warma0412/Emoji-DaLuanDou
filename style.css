@@ -1,5 +1,5 @@
 @font-face {
-  font-family: Dango;
+  font-family: EmojiDaLuanDou;
   src: url('assets/fonts/round.woff2') format('woff2');
   font-weight: 400 900;
   font-display: swap;
@@ -14,7 +14,7 @@
   --page: #f6f6fc;
   --canvas: min(91vw, 151dvh, 1460px);
   --unit: min(1vw, 1.68dvh, 16px);
-  font-family: Dango, 'Microsoft YaHei', sans-serif;
+  font-family: EmojiDaLuanDou, 'Microsoft YaHei', sans-serif;
   font-size: clamp(13px, calc(1.32 * var(--unit)), 24px);
   font-weight: 700;
   color: var(--ink);
@@ -1376,6 +1376,9 @@ dialog::backdrop {
 .battling #back {
   display: none;
 }
+#game.lobby {
+  min-height: 0;
+}
 .lobby #fx {
   z-index: 0;
 }
@@ -1408,6 +1411,13 @@ dialog::backdrop {
   filter: drop-shadow(0 0.055em 0 #43387630);
   -webkit-text-stroke: 0.117em #fff;
   paint-order: stroke fill;
+}
+#home .version {
+  position: absolute;
+  bottom: max(3.5%, env(safe-area-inset-bottom));
+  font-size: clamp(12px, 1.85dvh, 18px);
+  letter-spacing: 0.035em;
+  color: #406549;
 }
 #home h1 strong {
   letter-spacing: -0.04em;
@@ -1719,7 +1729,7 @@ dialog::backdrop {
     width: 15.3em;
   }
   #home h1 {
-    top: 16%;
+    top: clamp(11.3%, 24% - 17vw, 16%);
   }
   .emptyTeam {
     height: 72%;

@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { stats, animals, stages, simulate } = Dango;
+  const { stats, animals, stages, simulate } = EmojiDaLuanDou;
   const { animal, icon } = Art;
   const { p: profile, save, price } = Journey;
   const modes = { story: '故事冒险', duel: '人机对战', local: '双人对战' };
@@ -16,7 +16,7 @@
   const names = () =>
     match ? [player(0), player(1)] : ['我的小队', mode === 'duel' ? '机器人' : '对手小队'];
   const refund = (u) => roster().refund(u);
-  const F = Dango.Formation;
+  const F = EmojiDaLuanDou.Formation;
   const manuallyPlaced = () => p.team.some((u) => F.valid(u.slot, p.team.length));
   const $ = (selector) => document.querySelector(selector);
   const field = $('#field'),
@@ -24,7 +24,7 @@
     game = $('#game'),
     tip = $('#tooltip');
   const stage = () => (storyMap() ? stages[p.stage] : { ...stages[p.stage], team: p.enemy });
-  const chapter = () => Dango.chapters[Math.floor(stage().scene / 2)];
+  const chapter = () => EmojiDaLuanDou.chapters[Math.floor(stage().scene / 2)];
   const landmarks = ['seedling', 'clover', 'apple', 'sunflower', 'bubble', 'shell', 'star', 'moon'];
   const roleIcons = { 战士: 'paw', 坦克: 'guard', 射手: 'aim', 刺客: 'rush', 辅助: 'aid' };
   const badge = (role) =>
@@ -79,7 +79,7 @@
   }
   function fighter(u, i, mine) {
     const key = (mine ? 'm' : 't') + i;
-    return `<button class="fighter" id="${key}" data-index="${i}" data-action="${mine ? 'unit' : 'rival'}" aria-label="${mine ? '我方' : '对手'}第${i + 1}位 ${label(u)}" style="--size:${Dango.bodyScale(u)};--delay:-${(mine ? 0.31 : 0.71) + i * 0.71}s">
+    return `<button class="fighter" id="${key}" data-index="${i}" data-action="${mine ? 'unit' : 'rival'}" aria-label="${mine ? '我方' : '对手'}第${i + 1}位 ${label(u)}" style="--size:${EmojiDaLuanDou.bodyScale(u)};--delay:-${(mine ? 0.31 : 0.71) + i * 0.71}s">
       <span class="model"><span class="shadow"></span><span class="pose">${animal(u.id)}</span></span>${numbers(stats(u))}</button>`;
   }
   function drawTeam(mine, appended = 0) {
@@ -154,7 +154,7 @@
     $('#shelf').innerHTML = p.shop
       .map((id, i) => {
         const a = animals[id];
-        return `<button class="card" data-id="${id}" data-role="${a.role}" data-tier="${a.tier}" data-action="buy" data-index="${i}" style="--size:${Dango.bodyScale({ id })}">
+        return `<button class="card" data-id="${id}" data-role="${a.role}" data-tier="${a.tier}" data-action="buy" data-index="${i}" style="--size:${EmojiDaLuanDou.bodyScale({ id })}">
         <span class="cardTop">${badge(a.role)}${cost(a.cost)}</span>
         <span class="offer">${animal(id)}</span>
         <span class="cardName">${a.name}</span>${numbers(a)}
@@ -296,7 +296,7 @@
     show(
       'map',
       '冒险地图',
-      `<div class="route">${Dango.chapters
+      `<div class="route">${EmojiDaLuanDou.chapters
         .map(({ name, icon: mark, land }, n) => {
           const stops = stages.filter((s) => Math.floor(s.scene / 2) === n);
           const cleared = stops.filter((s) => stages.indexOf(s) < profile.stage || profile.won).length;
@@ -345,7 +345,7 @@
     show(
       'detail',
       nameOf(u),
-      `<div class="portrait" style="--size:${Dango.bodyScale(u)}">${animal(u.id)}${numbers(stats(u))}</div>
+      `<div class="portrait" style="--size:${EmojiDaLuanDou.bodyScale(u)}">${animal(u.id)}${numbers(stats(u))}</div>
       ${skillContent(u)}
       ${
         own
@@ -770,7 +770,7 @@
     try {
       const url = await Postcard.make(p.team, p.battles, profile.clears);
       if (!target.isConnected) return;
-      target.innerHTML = `<img alt="本轮小队的月亮山谷纪念照"><a class="press green" download="团子小队-月亮山谷-第${profile.clears}次.png">保存到本机</a>`;
+      target.innerHTML = `<img alt="本轮小队的月亮山谷纪念照"><a class="press green" download="Emoji大乱斗-月亮山谷-第${profile.clears}次.png">保存到本机</a>`;
       target.firstChild.src = url;
       target.lastChild.href = url;
     } catch {
@@ -843,7 +843,7 @@
     $('#batch').value = '1';
     mode = type;
     trial = practice;
-    match = type === 'local' ? Dango.createLocal(budget) : null;
+    match = type === 'local' ? EmojiDaLuanDou.createLocal(budget) : null;
     p = type === 'duel' ? Duel.start(budget) : roster().p;
     ready();
     if (trial) toast('关卡练习 · ' + stage().name);

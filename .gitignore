@@ -1,6 +1,6 @@
 .local/
 /dist/*
-!/dist/团子小队.html
+!/dist/Emoji大乱斗.html
 /progress.md
 node_modules/
 *.log

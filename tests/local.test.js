@@ -7,7 +7,7 @@ require('../js/game.js');
 globalThis.window = {};
 require('../js/journey.js');
 require('../js/local.js');
-const { createLocal, Formation, simulate } = Dango;
+const { createLocal, Formation, simulate } = EmojiDaLuanDou;
 const buy = (match, id) => match.roster.buy(match.roster.p.shop.indexOf(id));
 
 test('双人组队使用同额的独立预算，交接期间无法操作任何一方', () => {

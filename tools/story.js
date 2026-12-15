@@ -3,7 +3,7 @@
 require('../js/config.js');
 require('../js/formation.js');
 require('../js/game.js');
-const { stages, chapters, animals, simulate } = Dango;
+const { stages, chapters, animals, simulate } = EmojiDaLuanDou;
 const n = Number(process.argv[2] ?? 1000);
 const start = Number(process.argv[3] ?? 1567);
 if (!Number.isSafeInteger(n) || n < 1 || !Number.isSafeInteger(start))

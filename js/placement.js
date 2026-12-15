@@ -1,7 +1,7 @@
 /* 打开时只编辑副本。保存才写入编队，关闭或 Esc 都撤回本次调整。 */
 (() => {
   'use strict';
-  const { Formation: F, animals } = Dango;
+  const { Formation: F, animals } = EmojiDaLuanDou;
   const modal = document.querySelector('#modal');
   const describe = (a) => `${a.name} · ${a.role} · 射程 ${a.range}`;
   const destination = (slot, count) => `镜像突袭对方${F.mirrorLabel(slot, count)}`;

@@ -6,7 +6,7 @@ require('../js/config.js');
 require('../js/formation.js');
 require('../js/game.js');
 
-const { animals, stats, stages, simulate, bodyScale, Formation } = globalThis.Dango;
+const { animals, stats, stages, simulate, bodyScale, Formation } = globalThis.EmojiDaLuanDou;
 const ids = Object.keys(animals);
 const team = (names) => names.split(' ').map((id) => ({ id }));
 const copies = (id, n) => Array.from({ length: n }, () => ({ id }));

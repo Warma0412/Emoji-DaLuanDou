@@ -1,7 +1,7 @@
 /* 50 毫秒固定步长。先同时移动，再出手，最后结算本步所有命中与复苏。 */
 (() => {
   'use strict';
-  const { animals, stats, Formation } = globalThis.Dango;
+  const { animals, stats, Formation } = globalThis.EmojiDaLuanDou;
   const tick = 50;
   const distance2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
   const distance = (a, b) => Math.sqrt(distance2(a, b));
@@ -438,5 +438,5 @@
     const winner = left === right ? 'draw' : left ? 'mine' : 'theirs';
     return { winner, frames, events, duration: now };
   }
-  globalThis.Dango.simulate = simulate;
+  globalThis.EmojiDaLuanDou.simulate = simulate;
 })();

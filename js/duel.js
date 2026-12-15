@@ -1,7 +1,7 @@
 /* 等额对战只保留这一局。撤回、重新布阵不影响故事存档。 */
 (() => {
   'use strict';
-  const { animals, stages, createRoster } = Dango;
+  const { animals, stages, createRoster } = EmojiDaLuanDou;
   const p = { team: [], enemy: [], gold: 0, budget: 0, stage: 0 };
   const roster = createRoster(p);
   const { price } = roster;

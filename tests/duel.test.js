@@ -7,7 +7,7 @@ const { Script } = require('node:vm');
 require('../js/config.js');
 require('../js/formation.js');
 
-const { animals, stages } = globalThis.Dango;
+const { animals, stages } = globalThis.EmojiDaLuanDou;
 const ids = Object.keys(animals);
 const scripts = ['journey', 'duel'].map(
   (name) => new Script(readFileSync(require.resolve('../js/' + name + '.js'), 'utf8'))
@@ -18,7 +18,7 @@ function load(random) {
   const math = Object.create(Math);
   math.random = random || (() => (seed = (seed * 16807) % 2147483647) / 2147483647);
   const context = {
-    Dango: { ...globalThis.Dango },
+    EmojiDaLuanDou: { ...globalThis.EmojiDaLuanDou },
     Math: math,
     window: {},
     localStorage: { getItem: () => null, setItem() {} },

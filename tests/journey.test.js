@@ -7,7 +7,7 @@ const { Script } = require('node:vm');
 require('../js/config.js');
 require('../js/formation.js');
 
-const { animals, stages, Formation } = globalThis.Dango;
+const { animals, stages, Formation } = globalThis.EmojiDaLuanDou;
 const journey = new Script(readFileSync(require.resolve('../js/journey.js'), 'utf8'));
 const key = 'dango.journey.v1';
 const plain = (value) => structuredClone(value);
@@ -22,7 +22,7 @@ function storage() {
 
 function load(localStorage = storage()) {
   const window = {};
-  journey.runInNewContext({ Dango: { animals, stages, Formation }, window, localStorage });
+  journey.runInNewContext({ EmojiDaLuanDou: { animals, stages, Formation }, window, localStorage });
   return window.Journey;
 }
 

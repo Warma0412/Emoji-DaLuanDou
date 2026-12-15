@@ -65,8 +65,8 @@ def build():
         sub.subset(font)
         # Use a project-specific name and carry the license even in an embedded copy.
         for name_id, value in {
-            1: "Dango Round", 2: "Bold", 3: "DangoRound-Bold-26.207",
-            4: "Dango Round Bold", 6: "DangoRound-Bold", 13: license_text,
+            1: "EmojiDaLuanDou Round", 2: "Bold", 3: "EmojiDaLuanDouRound-Bold-26.207",
+            4: "EmojiDaLuanDou Round Bold", 6: "EmojiDaLuanDouRound-Bold", 13: license_text,
         }.items():
             font["name"].setName(value, name_id, 3, 1, 0x409)
         font.flavor = "woff2"

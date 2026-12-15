@@ -1,6 +1,6 @@
-# 团子小队网页字体
+# Emoji大乱斗网页字体
 
-`round.woff2` 使用[霞鹜 975 圆体 SC 700W](https://github.com/lxgw/975Yuan/tree/37b753f408b25d3ab3d25cbddb5dd9dacca0289a)，版本为 26.207。游戏只保留界面所需的字形，将网页子集命名为 Dango Round Bold。字体仍按 [SIL Open Font License 1.1](OFL.txt) 单独授权，随游戏分发时请保留该许可文件。
+`round.woff2` 使用[霞鹜 975 圆体 SC 700W](https://github.com/lxgw/975Yuan/tree/37b753f408b25d3ab3d25cbddb5dd9dacca0289a)，版本为 26.207。游戏只保留界面所需的字形，将网页子集命名为 EmojiDaLuanDou Round Bold。字体仍按 [SIL Open Font License 1.1](OFL.txt) 单独授权，随游戏分发时请保留该许可文件。
 
 如需在修改游戏文案后更新字体，在项目根目录运行以下命令。
 

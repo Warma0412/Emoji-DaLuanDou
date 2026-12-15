@@ -40,7 +40,7 @@ const html = read('index.html')
   .replace('</body>', () => '\n<!--\n' + notice + '\n-->\n</body>');
 if (/<(?:link|script|img) [^>]*(src|href)="(?!data:)/i.test(html.replace(/<script>[\s\S]*?<\/script>/g, '')))
   throw Error('Unpacked resource');
-const out = path.join(root, 'dist', '团子小队.html');
+const out = path.join(root, 'dist', 'Emoji大乱斗.html');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
 console.log(out, (fs.statSync(out).size / 1048576).toFixed(2) + ' MiB');

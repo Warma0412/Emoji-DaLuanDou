@@ -4,7 +4,7 @@
 require('../js/config.js');
 require('../js/formation.js');
 require('../js/game.js');
-const { animals, simulate } = globalThis.Dango;
+const { animals, simulate } = globalThis.EmojiDaLuanDou;
 const ids = Object.keys(animals);
 const budgets = [24, 40, 66];
 const rounds = Number(process.argv[2] ?? 6000);

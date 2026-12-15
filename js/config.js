@@ -608,5 +608,5 @@
     ),
   ];
 
-  globalThis.Dango = { animals, stages, chapters, stats, bodyScale };
+  globalThis.EmojiDaLuanDou = { animals, stages, chapters, stats, bodyScale };
 })();
