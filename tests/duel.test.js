@@ -35,7 +35,7 @@ test('等额对战默认 40 金币，支持全部整数档位，拒绝错误输�
   } = load();
   assert.equal(start(), p);
   assert.equal(p.budget, 40);
-  for (let budget = 1; budget <= 300; budget++) {
+  for (let budget = 1; budget <= 500; budget++) {
     assert.equal(start(budget), p);
     assert.equal(p.gold, budget);
     assert.equal(p.budget, budget);
@@ -56,7 +56,7 @@ test('等额对战默认 40 金币，支持全部整数档位，拒绝错误输�
     }
   }
   const before = structuredClone(p);
-  for (const n of [0, -1, 301, '20', 9.5, NaN, Infinity, null]) assert.throws(() => start(n), /请选择/);
+  for (const n of [0, -1, 501, '20', 9.5, NaN, Infinity, null]) assert.throws(() => start(n), /请选择/);
   assert.deepEqual(structuredClone(p), before);
 });
 
@@ -80,11 +80,14 @@ test('三档机器人有不同阵容，配齐高低费和远近战，大额预�
       opponents.add(JSON.stringify(enemy));
     }
     assert.ok(opponents.size > 30);
-    assert.ok(seen.has('crab') && seen.has('lobster'));
+    assert.ok(seen.has('crab'));
+    // 保留坦克、战士和射手后才有预算派龙虾绕后。
+    if (budget >= animals.lobster.cost + animals.pig.cost + animals.hamster.cost + animals.cat.cost)
+      assert.ok(seen.has('lobster'));
     assert.ok(ambushes > 0 && ambushes < 100);
     if (budget > 20) assert.ok(seen.has('dragon') && seen.has('unicorn'));
   }
-  const { enemy } = start(300);
+  const { enemy } = start(500);
   assert.ok(enemy.length > 5);
   assert.ok(enemy.length > new Set(enemy.map((u) => u.id)).size);
 });
@@ -94,13 +97,13 @@ test('随机数固定也能花完任意预算', () => {
     const {
       Duel: { start },
     } = load(() => r);
-    for (let budget = 1; budget <= 300; budget++) assert.equal(value(start(budget).enemy), budget);
+    for (let budget = 1; budget <= 500; budget++) assert.equal(value(start(budget).enemy), budget);
   }
 });
 
 test('两种模式一次列出全部 26 种伙伴，按费用稳定排序，购买、退款与重开不影响商店', () => {
   const { Duel, Journey } = load();
-  const sorted = ids.slice().sort((a, b) => animals[a].cost - animals[b].cost);
+  const sorted = ids.slice().sort((a, b) => animals[a].cost - animals[b].cost || animals[a].unlock - animals[b].unlock);
   assert.equal(sorted.length, 26);
   assert.equal(sorted[0], 'chick');
   assert.equal(sorted.at(-1), 'dragon');
@@ -110,6 +113,7 @@ test('两种模式一次列出全部 26 种伙伴，按费用稳定排序，购�
     assert.equal('page' in p, false);
     assert.equal('turn' in mode, false);
     if (mode === Duel) Duel.start();
+    else while (p.stage < 3) Journey.settle('mine');
     assert.equal(buy(p.shop.indexOf('crab')), 'buy');
     clear();
     assert.deepEqual(Array.from(p.shop), sorted);
@@ -145,26 +149,26 @@ test('所有动物均可多次购买、任意插入、按原价退款，空队�
   assert.deepEqual(structuredClone(Journey.p), story);
 });
 
-test('只有预算限制出场数量，300 只仍能购买、换位和送回，误操作不扣费', () => {
+test('只有预算限制出场数量，500 只仍能购买、换位和送回，误操作不扣费', () => {
   const {
     Duel: { p, start, buy, sell, swap },
   } = load();
-  start(300);
+  start(500);
   const card = p.shop.indexOf('chick');
-  for (let n = 0; n < 300; n++) assert.equal(buy(card), 'buy');
-  assert.equal(p.team.length, 300);
+  for (let n = 0; n < 500; n++) assert.equal(buy(card), 'buy');
+  assert.equal(p.team.length, 500);
   assert.equal(p.gold, 0);
   assert.equal(buy(card), '金币不够啦');
   const first = p.team[0];
-  swap(0, 299);
-  assert.equal(p.team[299], first);
-  sell(299);
+  swap(0, 499);
+  assert.equal(p.team[499], first);
+  sell(499);
   assert.equal(p.gold, 1);
   const before = structuredClone(p);
-  for (const args of [[-1], [p.shop.length], [0.5], [0, -1], [0, 300], [0, '1']])
+  for (const args of [[-1], [p.shop.length], [0.5], [0, -1], [0, 500], [0, '1']])
     assert.match(buy(...args), /找不到/);
   assert.equal(sell(-1), false);
-  assert.equal(swap(0, 300), false);
+  assert.equal(swap(0, 500), false);
   assert.deepEqual(structuredClone(p), before);
   start(20);
   assert.equal(p.team.length, 0);

@@ -168,7 +168,7 @@ test('利用原键迁移旧存档，保留关卡、图鉴、设置与记录，�
   assert.deepEqual(plain(load(store).p), plain(p));
 });
 
-test('v6 的分页存档自动改为完整商店，队员、站位和累计进度不丢失', () => {
+test('旧版存档中未解锁的伙伴原价退回，已解锁队员保留格位与图鉴', () => {
   const store = storage();
   const legacy = {
     version: 2,
@@ -195,15 +195,17 @@ test('v6 的分页存档自动改为完整商店，队员、站位和累计进�
   store.setItem(key, JSON.stringify(legacy));
   const { p, buy } = load(store);
   const { page, shop, ...remaining } = legacy;
-  assert.deepEqual(plain(p), { ...remaining, version: 3, stage: 12, shop: plain(load().p.shop) });
+  assert.deepEqual(plain(p), {
+    ...remaining, version: 3, musicVolume: 80, effectsVolume: 70, stage: 12, shop: plain(load().p.shop), team: legacy.team.slice(1), gold: 40,
+  });
   assert.equal(buy(p.shop.indexOf('lobster')), 'buy');
-  assert.equal(p.gold, 5);
-  assert.ok(p.album.lobster);
-  assert.deepEqual(plain(p.team.slice(0, 3)), legacy.team);
+  assert.equal(p.gold, 40 - animals.lobster.cost);
+  assert.ok(p.album.lobster && p.album.dragon);
+  assert.deepEqual(plain(p.team.slice(0, 2)), legacy.team.slice(1));
   assert.deepEqual(plain(load(store).p), plain(p));
 });
 
-test('不信任存档中的余额和货架，超支或未知队员会触发当关重新采购', () => {
+test('不信任存档中的余额和货架，跳过超支伙伴，拒绝未知队员', () => {
   const store = storage();
   const fresh = plain(load().p);
   for (const team of [[{ id: 'dragon' }], [{ id: 'chick' }, { id: 'unknown' }], [null]]) {
@@ -214,6 +216,63 @@ test('不信任存档中的余额和货架，超支或未知队员会触发当�
   assert.equal(load(store).p.gold, fresh.budget - 1);
   store.setItem(key, '{');
   assert.deepEqual(plain(load(store).p), fresh);
+});
+
+test('调价后保留能付费的队员和手排位置，跳过超支和未解锁的同伴', () => {
+  const store = storage();
+  const saved = plain(load().p);
+  const team = ['panda', 'horse', 'panda', 'spider', 'bunny', 'chick'].map((id, slot) => ({id, slot}));
+  store.setItem(key, JSON.stringify({ ...saved, stage: 6, team, gold: 0 }));
+  const { p } = load(store);
+  assert.equal(p.stage, 6);
+  assert.deepEqual(plain(p.team), [team[0], team[2], team[3], team[5]]);
+  assert.equal(p.gold, 0);
+  assert.deepEqual(plain(load(store).p), plain(p));
+});
+
+test('通关合照按旧阵容保存，不受调价影响', () => {
+  const store = storage();
+  const team = Array.from({length: 12}, () => ({ id: 'panda' }));
+  store.setItem(key, JSON.stringify({ ...plain(load().p), stage: 19, team, won: true }));
+  const { p } = load(store);
+  assert.deepEqual(plain(p.team), team);
+  assert.equal(p.gold, 0);
+  assert.equal(p.won, true);
+});
+
+test('前十五关逐次按费用解锁。未开放的卡不能购买或插入，练习和重玩遵守关卡限制', () => {
+  const store = storage();
+  const game = load(store);
+  const { p, buy, settle, locked } = game;
+  const ids = Object.keys(animals);
+  assert.deepEqual(stages.flatMap((s) => s.unlocks).sort(), ids.sort());
+  const prices = stages.flatMap((s) => s.unlocks.map((id) => animals[id].cost));
+  assert.deepEqual(prices, prices.slice().sort((a, b) => a - b));
+  for (const [i, stage] of stages.entries()) {
+    assert.equal(stage.unlocks.length > 0, i < 15);
+    const last = p.shop.findLastIndex((id) => !locked(id));
+    assert.ok(p.shop.slice(0, last + 1).every((id) => !locked(id)));
+    const milestones = { 1: 5, 7: 13, 10: 18, 15: 26 };
+    if (milestones[i + 1]) assert.equal(p.shop.filter((id) => !locked(id)).length, milestones[i + 1]);
+    assert.equal(p.shop.every((id) => !locked(id)), i >= 14);
+    assert.ok(stage.picks.every((id) => !locked(id)));
+    for (const id of p.shop) {
+      const index = p.shop.indexOf(id);
+      if (locked(id)) {
+        assert.match(buy(index, 0), /解锁/);
+        assert.equal(p.gold, stage.budget);
+      } else {
+        assert.equal(buy(index), 'buy');
+        game.sell(0);
+      }
+    }
+    assert.equal(p.team.length, 0);
+    settle('mine');
+    assert.equal(load(store).p.stage, p.stage);
+  }
+  assert.ok(game.practice(0).locked('dragon'));
+  game.restart();
+  assert.ok(locked('dragon') && p.album.dragon);
 });
 
 test('禁用浏览器存储时仍可组队和结算', () => {

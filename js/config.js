@@ -2,9 +2,15 @@
 (() => {
   'use strict';
   const animals = {};
+  // 主定位用于自动布阵和机器人组队，副定位标出兼具的作战能力。
+  const secondary = {
+    frog: '射手', spider: '辅助', panda: '辅助', penguin: '战士',
+    octopus: '辅助', lion: '辅助', unicorn: '战士',
+  };
   function define(id, name, role, cost, atk, hp, speed, range, interval, projectile, skill, desc) {
     const tier = cost <= 4 ? '普通' : cost <= 8 ? '稀有' : cost <= 16 ? '精英' : '神兽';
-    animals[id] = { name, role, cost, tier, atk, hp, speed, range, interval, projectile, skill, desc };
+    const roles = secondary[id] ? [role, secondary[id]] : [role];
+    animals[id] = { name, role, roles, cost, tier, atk, hp, speed, range, interval, projectile, skill, desc };
   }
 
   define(
@@ -13,27 +19,27 @@
     '战士',
     3,
     4,
-    20,
+    21,
     146,
     97,
     1150,
     null,
     '汪汪冲锋',
-    '首次扑击额外造成 4 点伤害，扑向远程对手时改为额外造成 7 点。'
+    '首击伤害 +4，对远程改为 +7。'
   );
   define(
     'bunny',
     '兔子',
     '辅助',
+    6,
     4,
-    3,
-    15,
+    24,
     126,
     995,
-    1600,
+    1500,
     'carrot',
     '萝卜加餐',
-    '首次有己方伙伴生命低于七成，给生命比例最低的一位恢复 12 点生命。'
+    '伙伴血量首次低于七成时，治疗伤势最重者 18 点。'
   );
   define(
     'cat',
@@ -41,13 +47,13 @@
     '射手',
     4,
     3,
-    14,
+    15,
     132,
     1230,
-    1950,
+    1850,
     'yarn',
     '毛线飞球',
-    '首团毛线额外造成 3 点伤害，之后每隔一团再次强化。'
+    '第一团毛线伤害 +3，之后隔次强化。'
   );
   define(
     'chick',
@@ -61,49 +67,49 @@
     1150,
     null,
     '啾啾打气',
-    '开场给最近的非小鸡伙伴加 1 点攻击。每位伙伴只能接受一次打气。'
+    '开场为最近的非小鸡伙伴加 1 点攻击，不叠加。'
   );
   define(
     'panda',
     '熊猫',
     '坦克',
-    6,
+    8,
     7,
-    44,
+    72,
     116,
     116,
     1450,
     null,
     '竹叶野餐',
-    '生命首次降到六成或以下，给全队在场伙伴各恢复 5 点生命。'
+    '血量首次降至六成，为伤势最重的 4 位伙伴各回血 8 点。'
   );
   define(
     'fox',
     '狐狸',
     '战士',
-    5,
-    6,
-    30,
-    166,
+    7,
+    9,
+    39,
+    156,
     101,
     950,
     null,
     '灵巧闪身',
-    '首次被直接击中只受 1 点伤害，此后出手间隔缩至 0.7 秒。'
+    '首次直击只受 1 点伤害，随后攻速提升。'
   );
   define(
     'pig',
     '小猪',
     '坦克',
     3,
-    3,
-    24,
+    2,
+    32,
     109,
     104,
     1400,
     null,
     '弹弹肚皮',
-    '首次被直接击中减伤 4 点，此后被投射物直接击中减伤 2 点，至少受到 1 点。'
+    '首次直击减伤 4 点，之后远程直击减伤 2 点。'
   );
   define(
     'frog',
@@ -111,55 +117,55 @@
     '辅助',
     4,
     3,
-    16,
+    17,
     121,
     1020,
-    1550,
+    1500,
     'bubble',
     '泡泡雨',
-    '首次命中使目标攻击降低 3 点，最低降到 1。'
+    '首次命中使目标攻击降低 3 点，最低为 1。'
   );
   define(
     'bear',
     '棕熊',
     '战士',
-    8,
     10,
-    53,
+    12,
+    66,
     123,
     120,
     1300,
     null,
     '蜂蜜力量',
-    '生命首次降到七成或以下，自身攻击增加 6 点。'
+    '血量首次降至七成，攻击 +6。'
   );
   define(
     'penguin',
     '企鹅',
     '辅助',
-    5,
-    7,
-    31,
+    8,
+    11,
+    48,
     142,
     102,
     1200,
     null,
     '滑冰接力',
-    '开场让自己和最近的一位队友出手间隔缩短约两成，同一伙伴只加速一次。'
+    '自己和最近队友的攻击间隔缩短约两成，不叠加。'
   );
   define(
     'koala',
     '考拉',
     '辅助',
-    3,
-    3,
-    15,
+    5,
+    5,
+    31,
     116,
     100,
-    1250,
+    1100,
     null,
     '暖暖抱抱',
-    '开场给最近的另一位伙伴增加 10 点生命和生命上限。'
+    '开场给最近的队友增加 16 点血量和上限。'
   );
   define(
     'hamster',
@@ -167,69 +173,69 @@
     '战士',
     2,
     2,
-    11,
+    12,
     154,
     91,
-    750,
+    900,
     null,
     '坚果蓄力',
-    '前两次扑击前各增加 1 点攻击，效果持续到战斗结束。'
+    '前两次出手各加 1 点攻击，持续整场。'
   );
   define(
     'hedgehog',
     '刺猬',
     '坦克',
-    4,
-    4,
-    29,
+    5,
+    3,
+    42,
     112,
     99,
     1350,
     null,
     '尖尖反刺',
-    '受到近战攻击时反弹所受伤害的一半，向上取整。'
+    '反弹一半近战伤害，向上取整。'
   );
   define(
     'horse',
     '小马',
     '战士',
-    6,
-    8,
-    41,
-    169,
+    9,
+    12,
+    59,
+    150,
     107,
     1150,
     null,
     '疾驰冲锋',
-    '首次冲撞把目标推开 160，额外造成 8 点伤害。'
+    '首击伤害 +14，击退目标 160。'
   );
   define(
     'kangaroo',
     '袋鼠',
     '战士',
-    7,
-    8,
-    40,
+    10,
+    11,
+    56,
     149,
     116,
     1050,
     null,
     '弹跳飞踢',
-    '每出手 2 次，第 2 次把目标踢退 125，额外造成 8 点伤害。'
+    '每两脚击退 125，伤害 +8，对坦克改为 +16。'
   );
   define(
     'turtle',
     '陆龟',
     '坦克',
-    8,
-    6,
-    60,
+    11,
+    9,
+    96,
     102,
-    108,
+    113,
     1500,
     null,
     '缩壳抵挡',
-    '首次生命归零时保留 1 点生命，躲进壳里免伤 3 秒。'
+    '首次濒死时保留 1 点血，免伤 3 秒。'
   );
   define(
     'lion',
@@ -243,7 +249,7 @@
     1250,
     null,
     '狮吼威吓',
-    '首次扑击将周围 315 内对手的攻击降低 3 点，最低降到 1。范围内的其他对手另受 8 点伤害。'
+    '首击使周围敌人攻击降低 3 点，次要目标另受 8 点伤害。'
   );
   define(
     'tiger',
@@ -257,63 +263,63 @@
     1000,
     null,
     '猛虎追击',
-    '首次扑击额外造成 6 点伤害。对生命不超过四成的目标，每次扑击额外造成 18 点，二者不叠加。'
+    '首击伤害 +6。目标血量不超过四成时，每击改为 +18。'
   );
   define(
     'polar',
     '北极熊',
     '坦克',
     16,
-    16,
-    104,
+    12,
+    120,
     120,
     128,
     1150,
     null,
     '冰掌封冻',
-    '首次拍击冻结目标 2 秒，之后每出手 3 次再冻结一次。冻结时无法移动或出手。'
+    '首击冰冻 2 秒，之后每 3 击再冻一次。'
   );
   define(
     'octopus',
     '章鱼',
     '射手',
-    9,
-    8,
-    26,
+    12,
+    10,
+    36,
     119,
     1160,
-    1600,
+    1650,
     'drop',
     '墨汁缠绕',
-    '首次泼墨将目标及其周围 185 内的对手定身 1 秒，之后每出手 3 次再次缠绕。'
+    '首发墨汁群体定身 1 秒，之后每 3 发触发一次。'
   );
   define(
     'spider',
     '蜘蛛',
     '射手',
-    5,
-    4,
-    19,
+    7,
+    6,
+    26,
     115,
     1220,
-    1600,
+    1550,
     'web',
     '蛛网减速',
-    '首次命中让目标下一次出手后的等待时间加倍。'
+    '首次命中使目标下次出手后的冷却翻倍。'
   );
   define(
     'butterfly',
     '蝴蝶',
     '辅助',
-    7,
-    4,
-    22,
+    11,
+    6,
+    36,
     132,
     1090,
     1450,
     'blossom',
     '花粉轻抚',
-    '每朵花命中时，给己方生命比例最低的一位恢复 6 点生命。每只蝴蝶最多治疗 4 次。'
+    '命中时为伤势最重的伙伴回血 8 点，最多 4 次。'
   );
   define(
     'crab',
@@ -327,21 +333,21 @@
     1050,
     null,
     '横行夹击',
-    '开场用 2.2 秒绕到对面同一格，优先靠近远程对手。首次命中钳住目标 2.2 秒，令其无法移动和出手。'
+    '绕后优先攻击远程，首次命中钳制 2.2 秒。'
   );
   define(
     'lobster',
     '龙虾',
     '刺客',
-    11,
-    11,
-    46,
+    13,
+    13,
+    48,
     208,
     114,
-    1150,
+    1200,
     null,
     '双钳突袭',
-    '开场用 1.95 秒绕到对面同一格，优先靠近远程对手。首次夹击额外造成 6 点伤害，对远程改为额外造成 10 点。'
+    '绕后优先攻击远程。首击伤害 +6，对远程改为 +10。'
   );
   define(
     'dragon',
@@ -352,10 +358,10 @@
     91,
     116,
     940,
-    2250,
+    2450,
     'fire',
     '烈焰龙息',
-    '每次龙息对目标周围 115 内的其他对手造成 3 点伤害。所有命中者每秒再受 2 点灼伤，持续 3 秒。'
+    '龙息溅射 3 点，命中者每秒灼伤 2 点，持续 3 秒。'
   );
   define(
     'unicorn',
@@ -363,13 +369,13 @@
     '辅助',
     20,
     15,
-    69,
-    143,
+    70,
+    124,
     122,
     1000,
     null,
     '星光复苏',
-    '首次生命归零时满血复活，为其他在场伙伴各恢复 20 点生命。'
+    '首次倒下满血复活，另为伤势最重的 4 位队友各回血 12 点。'
   );
 
   // 各价位平滑递增，巨龙单独保留大体型。
@@ -421,7 +427,7 @@
       'hamster hamster koala frog',
       '先手压制',
       '仓鼠头两次扑击都会加攻。试试在它们跑过来之前，先用远程伙伴消耗生命。',
-      'spider cat'
+      'frog cat'
     ),
     stage(
       '雏菊小径',
@@ -430,27 +436,27 @@
       '刺刺三兄弟',
       'hedgehog hedgehog hedgehog',
       '避开反伤',
-      '刺猬只会反弹近战伤害。让橘猫和蜘蛛从远处出手，毛线球和蛛网都不怕尖刺。',
-      'cat spider'
+      '刺猬只会反弹近战伤害。让橘猫和青蛙从远处出手，毛线球和泡泡都不怕尖刺。',
+      'cat frog'
     ),
     stage(
       '云朵牧场',
       1,
       18,
       '小猪护卫队',
-      'pig pig spider cat',
+      'pig pig cat cat hamster',
       '突破盾墙',
-      '小猪能抵挡投射物。让狐狸贴身快攻，或让螃蟹绕过前排，钳住后面的射手。',
-      'fox crab'
+      '小猪能抵挡投射物。让仓鼠贴身快攻，或让螃蟹绕过前排，钳住后面的射手。',
+      'hamster crab'
     ),
     stage(
       '蜂蜜山岗',
       0,
       20,
-      '棕熊巡逻队',
-      'bear pig spider hamster',
-      '应对反扑',
-      '棕熊受伤后攻击会变强。用青蛙削弱它，给前排配上能及时急救的兔子。',
+      '狐狸巡逻队',
+      'fox dog cat pig',
+      '骗出闪避',
+      '狐狸首次受击只掉 1 点血，随后攻速提升。用青蛙削弱对手，让兔子救援前排。',
       'frog bunny'
     ),
 
@@ -459,20 +465,20 @@
       2,
       22,
       '追风小队',
-      'horse fox pig spider chick',
-      '拦住冲锋',
-      '小马会把最先遇到的伙伴撞开。多安排一位前排，让狐狸没法顺着缺口扑向射手。',
-      'pig panda'
+      'fox hamster dog spider chick',
+      '拦住快攻',
+      '狐狸和仓鼠贴身后越打越快。让刺猬顶在前面反伤，用蜘蛛拖慢它们的攻击。',
+      'hedgehog spider'
     ),
     stage(
       '竹叶茶园',
       3,
       24,
       '竹叶野餐团',
-      'panda panda butterfly bunny',
+      'panda panda bunny hamster',
       '集中火力',
-      '熊猫生命降到六成就会给全队加血。集中火力先打倒一只，别让两只熊猫轮流把血补满。',
-      'horse cat'
+      '熊猫血量降至六成时会给多名伙伴回血。用狐狸持续快攻，再派螃蟹绕后压住兔子。',
+      'fox crab'
     ),
     stage(
       '毛线果铺',
@@ -481,36 +487,35 @@
       '全员橘猫',
       'cat cat cat cat cat cat',
       '绕后突袭',
-      '六团毛线球一起飞来，很难扛住。用小猪挡住齐射，再让龙虾从后排绕到橘猫身边。',
-      'pig lobster'
+      '让小猪挡住第一轮毛线球。把螃蟹放在对准橘猫的后排，开场就能绕过去钳住它。',
+      'pig crab'
     ),
     stage(
       '橘子山丘',
       3,
       28,
       '跳跳接力队',
-      'kangaroo penguin cat pig bear',
+      'kangaroo penguin cat pig hamster',
       '打断连击',
-      '企鹅给邻近的伙伴提速，袋鼠每两脚就能踢退目标。用蜘蛛拖慢出手，再让坦克稳住前排。',
-      'spider turtle'
+      '企鹅帮小猪提速，袋鼠飞踢专克坦克。用蜘蛛拖慢出手，让小马撞开它们。',
+      'spider horse'
     ),
     stage(
       '金穗广场',
       2,
       32,
-      '狮王仪仗队',
-      'lion hedgehog pig cat spider',
-      '分散站位',
-      '狮子第一声吼会削弱周围的伙伴。手动摆位时把前排上下拉开，留一只坦克在正中接招。',
-      'turtle cat'
+      '重甲护卫队',
+      'turtle hedgehog cat spider hamster',
+      '突破重甲',
+      '陆龟濒死时能免伤三秒。袋鼠可以把它踢退，螃蟹能绕过它直接攻击后排。',
+      'kangaroo crab'
     ),
-
     stage(
       '泡泡海岸',
       4,
       36,
       '潮汐小队',
-      'turtle bunny crab octopus spider',
+      'turtle frog crab octopus',
       '保护后排',
       '螃蟹会绕到你这边，陆龟又能缩壳拖时间。多带一位近战伙伴，别让后排落单。',
       'bear panda'
@@ -520,10 +525,10 @@
       5,
       40,
       '全员刺客',
-      'lobster lobster crab crab crab',
+      'lobster crab crab crab crab',
       '反制刺客',
       '对面全是刺客，龙虾还会对远程打出额外伤害。试一支全近战队伍，让它们一落地就撞上硬茬。',
-      'bear polar'
+      'bear hedgehog'
     ),
     stage(
       '贝壳沙滩',
@@ -540,7 +545,7 @@
       5,
       48,
       '深海画家',
-      'octopus octopus turtle penguin butterfly dog cat',
+      'octopus octopus turtle penguin cat',
       '躲开定身',
       '两只章鱼会定住一片伙伴。把近战分到上下两侧，或让长射程的橘猫站在后方持续输出。',
       'cat lobster'
@@ -550,9 +555,9 @@
       4,
       52,
       '双钳守卫',
-      'lobster lobster panda turtle octopus cat pig',
+      'lobster lobster panda turtle cat pig',
       '前后夹击',
-      '两只龙虾会先冲到后排。把射手放在中间，两翼留近战护卫，再派刺客干扰章鱼。',
+      '两只龙虾会先冲到后排。把射手放在中间，两翼留近战护卫，再派刺客干扰橘猫。',
       'panda crab'
     ),
 
@@ -561,7 +566,7 @@
       6,
       54,
       '复苏花园',
-      'unicorn bear panda chick lobster spider',
+      'unicorn bear panda lobster dog',
       '两次生命',
       '独角兽第一次倒下时会复活并治疗同伴。让老虎追击残血，争取在复活前先减掉几名对手。',
       'tiger lobster'
@@ -571,7 +576,7 @@
       7,
       58,
       '龙息哨兵',
-      'dragon turtle pig spider cat crab chick dog',
+      'dragon turtle pig spider crab dog',
       '避开龙息',
       '龙息会溅射并留下灼伤。手动把前排隔开一格，用刺客绕到后方，让巨龙少喷几次火。',
       'lobster crab'
@@ -581,7 +586,7 @@
       6,
       62,
       '冰火搭档',
-      'polar dragon octopus penguin spider pig',
+      'polar dragon octopus spider pig',
       '破冰突围',
       '北极熊和章鱼拖住前排，巨龙趁机喷火。分散近战，再让龙虾和螃蟹去后方牵制射手。',
       'lobster crab'
@@ -591,7 +596,7 @@
       7,
       66,
       '月门骑士团',
-      'unicorn lion lobster polar cat chick',
+      'unicorn lion lobster polar dog',
       '双线防守',
       '狮吼会削弱扎堆的近战，龙虾又会绕后。分开两翼，让耐打的伙伴保护一侧的远程主力。',
       'turtle unicorn'
@@ -601,12 +606,35 @@
       7,
       76,
       '星月守护者',
-      'dragon unicorn crab turtle cat pig bunny butterfly',
+      'dragon unicorn crab pig bunny butterfly crab',
       '决胜山谷',
       '兔子和蝴蝶负责治疗，独角兽还会复活。分散前排扛住龙息，突袭后方的治疗伙伴，给主力争取时间。',
       'dragon lobster'
     ),
   ];
 
-  globalThis.EmojiDaLuanDou = { animals, stages, chapters, stats, bodyScale };
+  // 同价伙伴可分两站报到，每过一关都认识新伙伴。队伍与图鉴不决定解锁进度。
+  const arrivals = [
+    'chick hamster dog pig cat',
+    'frog',
+    'koala hedgehog',
+    'crab',
+    'bunny spider',
+    'fox',
+    'panda',
+    'penguin horse',
+    'kangaroo',
+    'bear turtle',
+    'butterfly octopus',
+    'lobster lion',
+    'tiger polar',
+    'unicorn',
+    'dragon',
+  ];
+  stages.forEach((s, i) => {
+    s.unlocks = arrivals[i]?.split(' ') ?? [];
+    for (const id of s.unlocks) animals[id].unlock = i + 1;
+  });
+
+  globalThis.EmojiDaLuanDou = { animals, stages, chapters, stats, bodyScale, maxBudget: 500 };
 })();

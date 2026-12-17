@@ -23,7 +23,7 @@ for (const [i, s] of stages.entries()) {
     let gold = s.budget;
     const team = [];
     while (gold) {
-      const available = pool[gold];
+      const available = pool[gold].filter((id) => animals[id].unlock <= i + 1);
       const id = available[Math.floor(roll() * available.length)];
       team.push({ id });
       gold -= animals[id].cost;

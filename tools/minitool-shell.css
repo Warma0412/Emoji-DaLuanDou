@@ -1,0 +1,52 @@
+:root { --mini-top: var(--safe-area-inset-top, 0px); --mini-bottom: var(--safe-area-inset-bottom, 0px); }
+@supports (padding-top: max(1px, 2px)) {
+  :root {
+    --mini-top: max(var(--xhs-top, 0px), var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+    --mini-bottom: max(var(--xhs-bottom, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+  #game { padding-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px)); padding-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px)); }
+  #modal { max-height: min(90vh, calc(100vh - 2 * var(--mini-top) - 8px)); }
+}
+@supports not (padding-top: max(1px,2px)) {
+  #game:not(.battling) header { margin-top: var(--xhs-top, 3vh); }
+  .battling nav { top: var(--xhs-top, 3vh); }
+  .battling #stage { margin-top: var(--xhs-top, 3vh); }
+  #score { top: calc(var(--xhs-top, 3vh) + 2.8rem); }
+}
+body { -webkit-touch-callout:none; }
+#game { touch-action:manipulation; }
+#modal { -webkit-overflow-scrolling:touch; }
+
+/* 将窄屏关卡按钮收进第一行，让出两支队伍的预览区。 */
+@media (max-aspect-ratio: 1/1) {
+  #game:not(.battling) #stage { position:static; transform:none; }
+  #game:not(.battling) .track, #game:not(.battling) #back strong { display:none; }
+  #game:not(.battling) #back { font-size:0; }
+  #back .icon { font-size:1.16rem; }
+  #game:not(.battling) .stageTitle { font-size:.97rem; gap:.25em; }
+  #game:not(.lobby) .library { font-size:0; padding:0; gap:0; }
+  #game:not(.lobby) .library .icon { margin:0; }
+}
+@supports (padding-top: max(1px, 2px)) {
+  #game:not(.battling) header { margin-top:max(3vh,var(--mini-top)); }
+  @media (max-aspect-ratio: 1/1) {
+    #home h1 { top:max(15%,calc(var(--mini-top) + 3.15rem)); }
+    #game:not(.showdown) #field {
+      top:max(12%,calc(var(--mini-top) + 2.95rem));
+      height:auto;
+      bottom:calc(53.4% + max(2.2%,var(--mini-bottom)));
+    }
+    #tips { top:auto; bottom:calc(47.1% + max(2.2%,var(--mini-bottom))); }
+    #market { height:46.25%; }
+  }
+  @media (min-aspect-ratio: 101/100) {
+    #game:not(.showdown) #field {
+      top:max(15.7%,calc(var(--mini-top) + 3.75rem));
+      height:auto; bottom:calc(54% + max(3.35%,var(--mini-bottom)));
+    }
+    #tips { top:auto;bottom:calc(47% + max(3.35%,var(--mini-bottom))); }
+    #battleBar { padding-bottom:max(3vh,var(--mini-bottom)); }
+    #score { top:calc(max(2vh,var(--mini-top)) + 2.4rem); }
+    #home h1 { top:max(13.7%,calc(var(--mini-top) + 1.3rem)); }
+  }
+}

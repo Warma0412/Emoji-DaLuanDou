@@ -581,22 +581,11 @@ button:active:not(:disabled) {
     0 0 0 1px #3e2c620b;
 }
 #tooltip {
-  background: white;
-  padding: 0.9em 1.1em;
-  font-size: clamp(14px, 0.91rem, 20px);
-  width: 17.5em;
-}
-#tooltip .stats {
-  float: right;
-  font-size: 0.98em;
-}
-#tooltip .skill {
-  margin: 0.63em 0 0;
-  text-align: left;
-  background: none;
-  padding: 0.45em 0 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
+  width: min(17.8em, 100vw - 12px);
+  font-size: clamp(14px, 0.92rem, 19px);
+  padding: 0.88em 1em;
+  background: #fff;
+  box-shadow: 0 0.5em 1.65em #34286426, 0 0 0 1px #3e2c620c;
 }
 #toast {
   top: 13.4%;
@@ -698,20 +687,9 @@ dialog::backdrop {
   gap: 0.65em;
   margin-top: 1.07em;
 }
-.skill {
+.detail .skill {
   margin: 1em auto;
-  padding: 0.9em 1em;
-  border-radius: 0.98em;
-  background: #f6f5fc;
-  line-height: 1.64;
-}
-.skill b {
-  color: var(--deep);
-}
-.skill p {
-  font-size: 0.93em;
-  margin-top: 0.18em;
-  color: #545269;
+  padding: 0.5em 0.25em 0.25em;
 }
 .portrait {
   display: grid;
@@ -720,9 +698,6 @@ dialog::backdrop {
 }
 .portrait .pet {
   width: 7.2em;
-}
-.portrait .stats {
-  font-size: 1.19em;
 }
 .detail .row {
   font-size: 0.96em;
@@ -738,6 +713,24 @@ dialog::backdrop {
   width: 100%;
   border-bottom: 1px solid var(--line);
   padding: 0.92em 0.04em;
+}
+.setting.mixer {
+  gap: 0.9em;
+  padding-block: 0.58em;
+}
+.mixer input {
+  flex: 1;
+  min-width: 0;
+  height: 2em;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+.mixer input:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.mixer button {
+  padding-block: 0.36em;
 }
 .setting span {
   color: var(--deep);
@@ -765,10 +758,10 @@ dialog::backdrop {
   box-shadow: 0 1px 3px #21164823;
   transition: transform 0.2s;
 }
-.setting[aria-checked='true'] i {
+[aria-checked='true'] i {
   background: var(--purple);
 }
-.setting[aria-checked='true'] i:before {
+[aria-checked='true'] i:before {
   transform: translateX(1.21em);
 }
 .collect {
@@ -1127,43 +1120,157 @@ dialog::backdrop {
   width: calc(6em * var(--size));
 }
 .specs,
-.traits {
+.specs .job,
+.ability b {
   display: flex;
   align-items: center;
-  justify-content: space-between;
 }
 .specs {
-  font-size: 0.95em;
-  color: #605792;
+  gap: 0.52em;
+  color: #6d6b83;
+  font-size: 0.92em;
+  flex-wrap: wrap;
+}
+.specs .pet {
+  width: 2em;
+}
+.specs strong {
+  font-size: 1.22em;
+  color: var(--ink);
+}
+.specs .job {
+  gap: 0.24em;
+  border-radius: 0.68em;
+  background: var(--tone);
+  color: var(--job);
+  font-size: 0.89em;
+  padding: 0.28em 0.5em;
+}
+.specs:has(.job + .job) {
+  gap: 0.35em;
+}
+.specs:has(.job + .job) .job {
+  padding-inline: 0.36em;
+}
+.specs .cost {
+  margin-left: auto;
+  color: #8a5716;
+  font-size: 1.07em;
 }
 .traits {
-  margin: 0.62em 0 0.8em;
-  padding-bottom: 0.73em;
-  border-bottom: 1px solid #deddec;
-  font-size: 0.86em;
-  color: #757288;
-}
-.traits span {
   display: grid;
-  flex: 1;
-  text-align: center;
-}
-.traits span + span {
-  border-left: 1px solid #deddec;
-}
-.traits b {
-  font-size: 1.16em;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.skill .emoji {
-  width: 1.25em;
-}
-#tooltip .specs {
+  gap: 0.65em;
+  margin: 1.05em 0;
   font-size: 0.88em;
+  line-height: 1.25;
+  color: #56536d;
 }
-#tooltip .skill b .emoji {
-  width: 1.22em;
+.trait {
+  display: grid;
+  grid-template-columns: 1.16em auto 1fr;
+  grid-auto-flow: column;
+  gap: 0.46em;
+  align-items: center;
+}
+.trait[data-stat='hp'] {
+  --bar: #ff6f88;
+}
+.trait[data-stat='range'] {
+  --bar: #8270e8;
+}
+.trait[data-stat='atk'] {
+  --bar: #ffad38;
+}
+.trait .icon {
+  color: var(--bar);
+}
+.gauge {
+  display: block;
+  height: 0.65em;
+  background: #eeedf6;
+  border-radius: 1em;
+  margin-left: 0.38em;
+}
+.gauge i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bar);
+}
+.traitValue {
+  min-width: 2.4em;
+  color: var(--ink);
+  text-align: right;
+}
+.ability {
+  padding-top: 0.75em;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.ability b {
+  gap: 0.33em;
+  font-size: 0.97em;
+  color: var(--deep);
+}
+.ability .emoji {
+  width: 1.24em;
+}
+.ability p {
+  font-size: 0.89em;
+  line-height: 1.55;
+  margin-top: 0.32em;
+  color: #575469;
+  text-wrap: balance;
+}
+.ability p span {
+  display: inline-block;
+}
+
+/* 横屏手机把头像和属性并排，技能与操作留在同一屏。 */
+@media (max-height: 610px) and (min-aspect-ratio: 1/1) {
+  .panel.detail[open] {
+    display: grid;
+    grid-template-columns: 8.5em 1fr;
+    column-gap: 1.1em;
+    align-items: center;
+    width: min(34em, 95vw);
+    padding: 1.25em 2.6em 1em 1em;
+    font-size: clamp(13px, 4dvh, 16px);
+  }
+  .detail .dismiss {
+    top: 0.7em;
+    right: 0.7em;
+  }
+  .detail .portrait {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+  .detail h2 {
+    grid-area: 2 / 1;
+    margin: 0.3em 0 0;
+    align-self: start;
+  }
+  .detail .skill {
+    grid-area: 1 / 2 / 3 / 3;
+    padding: 0 0.7em 0 0;
+    margin: 0;
+  }
+  .detail .meta {
+    margin: 1em 0 0;
+  }
+  .detail > .press {
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-top: 0.9em;
+  }
+  #tooltip {
+    padding: 0.75em 0.92em;
+    width: min(17.8em, 44vw);
+  }
+  .traits {
+    margin-block: 0.8em;
+    gap: 0.5em;
+  }
 }
 
 /* 出发时让商店滑出，角色与战场由同一时钟驱动。 */
@@ -1973,6 +2080,11 @@ dialog::backdrop {
   --tone: #f0eaff;
   --job: #8055cb;
 }
+.roleBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.13em;
+}
 .roleIcon {
   display: inline-grid;
   place-items: center;
@@ -2037,6 +2149,7 @@ dialog::backdrop {
 .cardTop {
   display: flex;
   flex: none;
+  container-type: inline-size;
   align-items: center;
   justify-content: space-between;
   font-size: 0.83em;
@@ -2045,6 +2158,26 @@ dialog::backdrop {
 .card .cost {
   gap: 0.12em;
   color: #494353;
+}
+/* 卡片宽度随横竖屏和窗口比例变化，双职业图标与价格共用一行。 */
+.cardTop .roleBadges,
+.cardTop .cost {
+  font-size: min(1em, 20.5cqi);
+}
+@container (width < 4.25em) or (width < 38px) {
+  .cardTop .roleBadges,
+  .cardTop .cost {
+    font-size: min(max(1em, 8.5px), 25cqi);
+  }
+  .cardTop .cost .icon {
+    display: none;
+  }
+  .cardTop .cost {
+    color: #8a5716;
+    background: #ffedbd;
+    padding: 0.06em 0.18em;
+    border-radius: 0.4em;
+  }
 }
 .card.short .cost {
   color: #9b8185;
@@ -2107,17 +2240,102 @@ dialog::backdrop {
 .card:active {
   transform: scale(0.976);
 }
+/* 冒险保留整个货架的位置。没到站的伙伴也可以点开看技能。 */
+.card .gate {
+  display: none;
+}
+.card.sealed {
+  background: #f2f2f7;
+  box-shadow: none;
+  color: #716e85;
+}
+.card.sealed .pet {
+  filter: saturate(0.36);
+  opacity: 0.61;
+}
+.card.sealed .roleIcon,
+.card.sealed .cost,
+.card.sealed .cardName {
+  color: #79778b;
+}
+.card.sealed .cardTop {
+  opacity: 0.78;
+}
+.card.sealed .stats {
+  display: none;
+}
+.card.sealed .gate,
+.unlockNote,
+.unlockStrip,
+.unlockStrip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card.sealed .gate {
+  gap: 0.2em;
+  color: #747188;
+  font-size: 0.78em;
+  white-space: nowrap;
+}
+.gate .icon,
+.unlockNote .icon {
+  width: 1em;
+  height: 1em;
+}
+.card.sealed.spotlight,
+.card.sealed:hover {
+  box-shadow: inset 0 0 0 2px #b9b0e9;
+}
+.unlockNote {
+  gap: 0.45em;
+  color: var(--deep);
+  background: #f3f0ff;
+  border-radius: 0.64em;
+  margin-top: 0.7em;
+  padding: 0.42em;
+  font-size: 0.82em;
+}
+.unlockStrip {
+  gap: 0.78em;
+  flex-wrap: wrap;
+  background: #f4f1ff;
+  padding: 0.68em 0.4em;
+  font-size: 0.88em;
+  margin: 0.84em auto;
+  border-radius: 0.96em;
+}
+.unlockStrip strong {
+  color: var(--deep);
+}
+.unlockStrip span {
+  gap: 0.22em;
+}
+.unlockStrip .pet {
+  width: 1.7em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .card.sealed .cardName {
+    display: none;
+  }
+  .card.sealed .gate {
+    font-size: 0.8em;
+    gap: 0.07em;
+  }
+}
+
 .collect {
   position: relative;
 }
-.collect .roleIcon {
+.collect .roleBadges {
   position: absolute;
   top: 0.45em;
   left: 0.45em;
   font-size: 0.84em;
-}
-.specs .roleIcon {
-  margin-right: 0.15em;
+  z-index: 1;
+  padding: 0.14em 0.18em;
+  background: #ffffffdd;
+  border-radius: 0.45em;
 }
 @media (max-height: 690px) and (min-aspect-ratio: 1/1) {
   #market {

@@ -10,8 +10,10 @@
     match,
     trial,
     p = profile;
+  const { maxBudget } = EmojiDaLuanDou;
   const storyMap = () => mode === 'story' || mode === 'practice';
   const roster = () => match?.roster || trial || (mode === 'duel' ? Duel : Journey);
+  const locked = (id) => storyMap() && roster().locked(id);
   const drafting = () => match?.phase === 'draft' || match?.phase === 'pass';
   const names = () =>
     match ? [player(0), player(1)] : ['我的小队', mode === 'duel' ? '机器人' : '对手小队'];
@@ -28,7 +30,8 @@
   const landmarks = ['seedling', 'clover', 'apple', 'sunflower', 'bubble', 'shell', 'star', 'moon'];
   const roleIcons = { 战士: 'paw', 坦克: 'guard', 射手: 'aim', 刺客: 'rush', 辅助: 'aid' };
   const badge = (role) =>
-    `<span class="roleIcon" data-role="${role}" aria-label="${role}">${icon(roleIcons[role])}</span>`;
+    `<span class="roleIcon" data-role="${role}" aria-hidden="true">${icon(roleIcons[role])}</span>`;
+  const badges = (a) => `<span class="roleBadges">${a.roles.map(badge).join('')}</span>`;
   const nameOf = (u) => animals[u.id].name;
   const numbers = ({ atk, hp }) =>
     `<span class="stats"><span aria-label="攻击 ${atk}">${icon('atk')}${atk}</span><span aria-label="生命 ${hp}">${icon('hp')}${hp}</span></span>`;
@@ -36,7 +39,7 @@
   const button = (action, label, cls = '', index = '') =>
     `<button class="press ${cls}" data-action="${action}" data-index="${index}">${label}</button>`;
   const label = (u) =>
-    `${nameOf(u)} ${animals[u.id].tier}，攻击${stats(u).atk}，生命${stats(u).hp}，${animals[u.id].role}，射程${animals[u.id].range}`;
+    `${nameOf(u)} ${animals[u.id].tier}，攻击${stats(u).atk}，生命${stats(u).hp}，${animals[u.id].roles.join('、')}，射程${animals[u.id].range}`;
   const closeButton = `<button class="circle dismiss" aria-label="关闭" data-action="close">${icon('close')}</button>`;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let state = 'ready',
@@ -44,6 +47,7 @@
     kickTimer,
     toastTimer,
     previewTimer,
+    previewTarget,
     drag;
   document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
   function soundSettings() {
@@ -55,6 +59,7 @@
     sound.title = on ? '关闭声音' : '开启声音';
     sound.setAttribute('aria-label', sound.title);
   }
+  Sound.setLevels(profile.musicVolume, profile.effectsVolume);
   soundSettings();
   ['pointerdown', 'keydown'].forEach((type) =>
     document.addEventListener(type, Sound.unlock, { capture: true })
@@ -75,6 +80,9 @@
   }
   function hideTip() {
     clearTimeout(previewTimer);
+    previewTarget?.removeAttribute('aria-describedby');
+    previewTarget = null;
+    delete tip.dataset.id;
     tip.hidden = true;
   }
   function fighter(u, i, mine) {
@@ -144,7 +152,7 @@
   }
   // 卡片只挂载一次。连点时保留焦点、指针捕获和每张卡片的命中区域。
   function mountShop() {
-    const roles = Object.keys(roleIcons).filter((role) => p.shop.some((id) => animals[id].role === role));
+    const roles = Object.keys(roleIcons).filter((role) => p.shop.some((id) => animals[id].roles.includes(role)));
     $('#roles').innerHTML = roles
       .map(
         (role) =>
@@ -155,9 +163,10 @@
       .map((id, i) => {
         const a = animals[id];
         return `<button class="card" data-id="${id}" data-role="${a.role}" data-tier="${a.tier}" data-action="buy" data-index="${i}" style="--size:${EmojiDaLuanDou.bodyScale({ id })}">
-        <span class="cardTop">${badge(a.role)}${cost(a.cost)}</span>
+        <span class="cardTop">${badges(a)}${cost(a.cost)}</span>
         <span class="offer">${animal(id)}</span>
         <span class="cardName">${a.name}</span>${numbers(a)}
+        <span class="gate">${icon('lock')}第${a.unlock}关</span>
         <span class="owned" hidden></span>
       </button>`;
       })
@@ -165,20 +174,27 @@
   }
   function highlight(role) {
     for (const b of $('#roles').children) b.setAttribute('aria-pressed', String(b.dataset.role === role));
-    for (const card of $('#shelf').children) card.classList.toggle('spotlight', card.dataset.role === role);
+    for (const card of $('#shelf').children)
+      card.classList.toggle('spotlight', animals[card.dataset.id].roles.includes(role));
   }
   function drawShop() {
     if (!$('#shelf').childElementCount) mountShop();
     $('#money').textContent = p.gold;
+    const openCount = p.shop.filter((id) => !locked(id)).length;
+    $('#storeTitle').textContent = storyMap() ? '伙伴 ' + openCount + '/' + p.shop.length : '伙伴商店';
     const counts = new Map();
     for (const { id } of p.team) counts.set(id, (counts.get(id) || 0) + 1);
     for (const card of $('#shelf').children) {
       const { id } = card.dataset,
         owned = counts.get(id) || 0;
       card.classList.toggle('short', price(id) > p.gold);
-      if (card.dataset.owned === String(owned)) continue;
+      const closed = locked(id);
+      if (card.dataset.owned === String(owned) && card.classList.contains('sealed') === closed) continue;
+      card.classList.toggle('sealed', closed);
       card.dataset.owned = owned;
-      card.setAttribute('aria-label', `招募${label({ id })}，${price(id)}金币，已上场${owned}只`);
+      card.setAttribute('aria-label', closed
+        ? `查看${nameOf({ id })}，${animals[id].roles.join('、')}，第${animals[id].unlock}关解锁`
+        : `招募${label({ id })}，${price(id)}金币，已上场${owned}只`);
       const counter = card.querySelector('.owned');
       counter.hidden = !owned;
       counter.textContent = owned ? '×' + owned : '';
@@ -258,8 +274,8 @@
       'help',
       '怎么玩',
       `<div class="steps">
-      <p>${icon('coin')}<span><b>${modes[mode] || '关卡练习'}</b>${match ? '两人轮流组队，确认后再把设备交给对方。双方都确认后一起开战，下一局交换组队顺序。' : mode === 'duel' ? '双方预算相同。对战后可以调阵再战，也能换一个对手。' : '每关有独立预算，过关或重试都要重新组队。多余金币不会带入下一关。'}</span></p>
-      <p>${icon('paw')}<span><b>想带几只就买几只</b>所有伙伴按价格排列。点上方职业名称可以标出同类。连点或用鼠标按住卡片直接招募，每次可买 1、5 或 10 只。金币不足时按余额购买。</span></p>
+      <p>${icon('coin')}<span><b>${modes[mode] || '关卡练习'}</b>${match ? '两人轮流组队，确认后再把设备交给对方。双方都确认后一起开战，下一局交换组队顺序。' : mode === 'duel' ? '双方预算相同。对战后可以调阵再战，也能换一个对手。' : '每关重新组队，金币不结转。伙伴按费用逐步解锁，第 15 关开放全部 26 种。点灰色卡片就能查看解锁时间。'}</span></p>
+      <p>${icon('paw')}<span><b>想带几只就买几只</b>伙伴按价格排列。双职业伙伴有两个小标，点任一职业都能找到它。连点或按住鼠标招募，每次可买 1、5 或 10 只。金币不足时按余额购买。</span></p>
       <p>${icon('swap')}<span><b>查看和送回</b>悬停或长按卡片查看特技。点队伍里的伙伴可布阵或全额送回，也能右键点商店卡片送回一只。</span></p>
       <p>${icon('grid')}<span><b>布阵</b>前排先迎敌，射程越长越靠后。螃蟹和龙虾开场冲向对面镜像位置。让它们站在己方后排，就能突袭对方后排。</span></p>
       <p>${icon('hp')}<span><b>对战</b>近战要贴近，远程道具命中才扣血。同一目标在 0.45 秒内再受同类直接攻击时，伤害降低 35%。近战和远程分开计算，溅射、反刺和灼伤不参与。战后展开战斗记录可查看技能触发、伤害和治疗。</span></p></div>
@@ -267,12 +283,19 @@
     );
   }
   function settings() {
-    const toggle = (key, label) =>
-      `<button class="setting" data-action="toggle" data-key="${key}" role="switch" aria-checked="${profile[key] && !profile.silent}">${label}<i></i></button>`;
+    const mixer = (key, label) => {
+      const on = profile[key] && !profile.silent;
+      return `<div class="setting mixer">
+        <label for="${key}Volume">${label}</label>
+        <input type="range" min="5" max="100" step="5" aria-label="${label}音量"
+          id="${key}Volume" value="${profile[key + 'Volume']}" ${on ? '' : 'disabled'}>
+        <button data-action="toggle" data-key="${key}" role="switch" aria-label="${label}" aria-checked="${on}"><i></i></button>
+      </div>`;
+    };
     show(
       'settings',
       '游戏设置',
-      `${toggle('music', '背景音乐')}${toggle('effects', '游戏音效')}
+      `${mixer('music', '背景音乐')}${mixer('effects', '游戏音效')}
       <button class="setting" data-action="native" role="switch" aria-checked="${Art.native}">系统 Emoji<i></i></button>
       <button class="setting" data-action="speed">战斗速度<span>${profile.speed} × ${icon('arrow')}</span></button>
       <button class="setting" data-action="help">玩法说明 ${icon('question')}</button>
@@ -286,8 +309,11 @@
       `伙伴图鉴 <small>${Object.keys(profile.album).length} / ${Object.keys(animals).length}</small>`,
       `<p class="meta">招募后点亮 · 点开查看价格和技能</p><div class="gallery">${Object.keys(animals)
         .map(
-          (id, i) =>
-            `<button class="collect ${profile.album[id] ? '' : 'locked'}" data-action="read" data-index="${i}">${badge(animals[id].role)}${animal(id)}${animals[id].name}${profile.album[id] ? `<small>${animals[id].tier}</small>` : '<small>未招募</small>'}</button>`
+          (id, i) => {
+            const a = animals[id], status = profile.album[id] ? a.tier : '未招募';
+            return `<button class="collect ${profile.album[id] ? '' : 'locked'}" data-action="read" data-index="${i}"
+              aria-label="${a.name}，${a.roles.join('、')}，${status}">${badges(a)}${animal(id)}${a.name}<small>${status}</small></button>`;
+          }
         )
         .join('')}</div>`
     );
@@ -318,10 +344,16 @@
          .join('')}</section>`;
         })
         .join('')}</div>
+     ${unlockStrip(stages[p.stage + 1], '下关解锁')}
      <p class="meta">${profile.stage || profile.won ? '点已通过的关卡练习，冒险进度会保留' : '每一站都有新的对手，点亮下一站吧'}</p>
      ${trial ? button('backStory', '返回冒险', 'green') : ''}`
     );
     modal.querySelector('.here')?.scrollIntoView({ block: 'nearest' });
+  }
+  function unlockStrip(s, title) {
+    if (!s?.unlocks.length) return '';
+    const names = s.unlocks.map((id) => `<span>${animal(id)}${animals[id].name}</span>`).join('');
+    return `<div class="unlockStrip"><strong>${title}</strong>${names}</div>`;
   }
   function lesson() {
     const s = stage();
@@ -334,18 +366,48 @@
       ${button('suggest', '在商店标出这两位', 'green')}`
     );
   }
-  function skillContent(u) {
-    const a = animals[u.id];
-    return `<div class="skill"><div class="specs"><span>${badge(a.role)} ${a.tier} · ${a.projectile ? '远程' : '近战'} · ${a.role}</span>${cost(a.cost)}</div>
-      <div class="traits"><span>移速<b>${a.speed}</b></span><span>射程<b>${a.range}</b></span><span>间隔<b>${a.interval / 1000} 秒</b></span></div>
-      <b>${Art.emoji(Art.skillEmoji[u.id])} ${a.skill}</b><p>${stats(u).desc}</p></div>`;
+  // 每种属性都用全图鉴统一的线性刻度，方便比较不同价位的伙伴。
+  const traits = [
+    ['hp', '血量', 'hp'],
+    ['range', '射程', 'aim'],
+    ['atk', '攻击', 'atk'],
+  ].map(([key, title, symbol]) => ({
+    key,
+    title,
+    symbol,
+    max: Math.max(...Object.values(animals).map((a) => a[key])),
+  }));
+
+  function skillContent({ id }, compact = false) {
+    const a = animals[id];
+    // 优先在停顿处换行，避免把“每秒”或伤害数字与单位拆开。
+    const description = a.desc.replace(/[^，。]+[，。]?/g, '<span>$&</span>');
+    const bars = traits.map(({ key, title, symbol, max }) => {
+      const value = a[key];
+      return `<div class="trait" data-stat="${key}">
+        ${icon(symbol)}<span>${title}</span>
+        <span class="gauge" role="meter" aria-label="${title}" aria-valuemin="0" aria-valuenow="${value}" aria-valuemax="${max}">
+          <i style="width:${100 * value / max}%"></i>
+        </span>${compact ? '' : `<span class="traitValue" aria-hidden="true">${value}</span>`}
+      </div>`;
+    }).join('');
+    return `<div class="skill">
+      <div class="specs">
+        ${compact ? animal(id) + `<strong>${a.name}</strong>` : ''}
+        ${a.roles.map((role) => `<span class="job" data-role="${role}">${badge(role)}${role}</span>`).join('')}
+        ${compact ? '' : `<span>${a.tier} · ${a.projectile ? '远程' : '近战'}</span>`}${cost(a.cost)}
+      </div>
+      ${locked(id) ? `<div class="unlockNote">${icon('lock')}第 ${a.unlock} 关 · ${stages[a.unlock - 1].name} 解锁</div>` : ''}
+      <div class="traits">${bars}</div>
+      <div class="ability"><b>${Art.emoji(Art.skillEmoji[id])}${a.skill}</b><p>${description}</p></div>
+    </div>`;
   }
   function detail(u, mode, i) {
     const own = mode === 'unit' && !p.won && state === 'ready';
     show(
       'detail',
       nameOf(u),
-      `<div class="portrait" style="--size:${EmojiDaLuanDou.bodyScale(u)}">${animal(u.id)}${numbers(stats(u))}</div>
+      `<div class="portrait" style="--size:${EmojiDaLuanDou.bodyScale(u)}">${animal(u.id)}</div>
       ${skillContent(u)}
       ${
         own
@@ -353,7 +415,7 @@
       ${button('move', icon('grid') + '调整站位', 'sky', i)}${button('sell', '送回 ' + cost(refund(u)), 'coral', i)}</div>`
           : mode === 'read'
             ? button('album', '返回图鉴')
-            : mode === 'buy'
+            : mode === 'buy' && !locked(u.id)
               ? button(
                   'buy',
                   '招募 ' + quantity(u.id) + ' 只 ' + cost(price(u.id) * quantity(u.id)),
@@ -371,6 +433,7 @@
     const id = p.shop[i],
       count = quantity(id);
     if (modal.open) close();
+    if (locked(id)) return detail({ id }, 'preview', i);
     if (p.gold < price(id)) return toast(`招募${animals[id].name}还差 ${price(id) - p.gold} 枚金币`);
     for (let n = 0; n < count; n++) {
       const result = roster().buy(i, position + n);
@@ -428,27 +491,53 @@
     return { id };
   }
   function preview(b) {
-    if (!b.isConnected || state !== 'ready' || drag || modal.open) return;
+    if (!b.isConnected || (state !== 'ready' && state !== 'reveal') || drag || modal.open) return;
     const u = fromButton(b);
-    tip.innerHTML = `<b>${nameOf(u)}</b>${numbers(stats(u))}${skillContent(u)}`;
+    if (!u || !b.getClientRects().length) return;
+    tip.dataset.id = u.id;
+    tip.innerHTML = skillContent(u, true);
     tip.hidden = false;
+    previewTarget = b;
+    b.setAttribute('aria-describedby', tip.id);
     const r = b.getBoundingClientRect(),
       w = tip.offsetWidth,
-      h = tip.offsetHeight;
-    tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + (r.width - w) / 2)) + 'px';
-    tip.style.top =
-      Math.max(4, Math.min(innerHeight - h - 4, r.top - h > 8 ? r.top - h - 8 : r.bottom + 6)) + 'px';
+      h = tip.offsetHeight,
+      gap = 9;
+    let x = r.left + (r.width - w) / 2;
+    let y = r.top - gap - h;
+    if (y < 6) {
+      y = r.bottom + gap;
+      if (y + h > innerHeight - 6) {
+        // 矮屏改放在卡片侧面，保留原位连点和拖动空间。
+        x = r.right + gap + w <= innerWidth - 6 ? r.right + gap : r.left - w - gap;
+        y = r.top + (r.height - h) / 2;
+      }
+    }
+    tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px';
+    tip.style.top = Math.max(6, Math.min(innerHeight - h - 6, y)) + 'px';
   }
-  game.addEventListener('pointermove', (e) => {
+  game.addEventListener('pointerover', (e) => {
     const b = e.target.closest('.card,.fighter');
-    if (e.pointerType !== 'mouse' || !b || drag || !tip.hidden) return;
+    if (e.pointerType !== 'mouse' || !b || b.contains(e.relatedTarget) || drag) return;
     hideTip();
-    previewTimer = setTimeout(() => preview(b), 400);
+    previewTimer = setTimeout(() => preview(b), 180);
   });
   game.addEventListener('pointerout', (e) => {
     const b = e.target.closest('.card,.fighter');
     if (b && !b.contains(e.relatedTarget)) hideTip();
   });
+  game.addEventListener('focusin', (e) => {
+    const b = e.target.closest('.card:focus-visible,.fighter:focus-visible');
+    if (!b) return;
+    hideTip();
+    preview(b);
+  });
+  game.addEventListener('focusout', hideTip);
+  game.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideTip();
+  });
+  window.addEventListener('resize', hideTip);
+  field.addEventListener('scroll', hideTip, true);
   // 触屏长按后，系统会向刚弹出的面板补发 click。下一次按下才是新操作。
   let suppress = false;
   document.addEventListener(
@@ -473,6 +562,13 @@
     hideTip();
     const b = e.target.closest('.mine .fighter,.card');
     if (!b) return;
+    if (b.classList.contains('sealed')) {
+      if (e.pointerType !== 'mouse') {
+        suppress = true;
+        detail(fromButton(b), 'preview', Number(b.dataset.index));
+      }
+      return;
+    }
     drag = { b, x: e.clientX, y: e.clientY, id: e.pointerId, card: b.classList.contains('card') };
     if (drag.card) {
       if (e.pointerType === 'mouse') {
@@ -585,6 +681,8 @@
     $('#speed').textContent = profile.speed + '×';
     $('#toast').classList.remove('show');
     field.querySelectorAll('button').forEach((el) => (el.disabled = true));
+    // 相邻关卡和双人连续对局从不同旋律起奏，长局会自然接到另一首。
+    Sound.scene('battle', match ? match.round - 1 : p.stage);
     Sound.play('start');
     const result = simulate(p.team, stage().team);
     Effects.play(
@@ -687,6 +785,7 @@
   }
   function end(result) {
     const { winner } = result;
+    Sound.scene('shop', Math.floor(stage().scene / 2));
     lastReport = report(result);
     state = 'result';
     const win = winner === 'mine',
@@ -742,6 +841,7 @@
       `${squad}
       <h3>${win ? name + ' · 已通过' : name + ' · 再次挑战'}</h3>
       <p>${win ? '下一站 · ' + stage().name : advice}<br>用 ${cost(p.budget)} 重新组队吧！</p>
+      ${win ? unlockStrip(stage(), '新伙伴') : ''}
       ${lastReport}${button('continue', win ? '下一关 ' + icon('arrow') : '重新组队', 'green')}`,
       true
     );
@@ -784,6 +884,7 @@
     pane = '';
     modal.close();
     Effects.prepare(stage().scene);
+    Sound.scene('shop', Math.floor(stage().scene / 2));
     game.className = storyMap() ? '' : 'dueling';
     game.classList.toggle('showdown', state === 'reveal');
     game.classList.toggle('turnTwo', drafting() && match.active === 1);
@@ -807,6 +908,7 @@
     mode = 'story';
     p = profile;
     state = 'home';
+    Sound.scene('home');
     game.className = 'lobby';
     $('#showdown').hidden = $('#battleBar').hidden = true;
     $('#toast').classList.remove('show');
@@ -820,8 +922,8 @@
       'budget',
       modes[type],
       `<div class="budgetArt ${type === 'local' ? 'duoArt' : ''}">${type === 'local' ? duo() : Art.emoji('robot')}</div>
-      <div class="budgets">${[20, 40, 80].map((n) => `<button data-index="${n}" aria-pressed="${budget === n}" data-action="budget">${cost(n)}</button>`).join('')}</div>
-      <label class="customBudget">每人金币 <input type="number" id="customBudget" min="1" max="300" inputmode="numeric" required step="1" value="${budget}"> <small>1 ～ 300</small></label>
+      <div class="budgets">${[20, 40, 80, maxBudget].map((n) => `<button data-index="${n}" aria-pressed="${budget === n}" data-action="budget">${cost(n)}</button>`).join('')}</div>
+      <label class="customBudget">每人金币 <input type="number" id="customBudget" min="1" max="${maxBudget}" inputmode="numeric" required step="1" value="${budget}"> <small>1 ～ ${maxBudget}</small></label>
       ${button('duel', (type === 'local' ? '玩家一组队' : '开始组队') + ' ' + icon('next'), 'green')}`
     );
     modal.querySelector('[data-action=duel]').dataset.mode = type;
@@ -836,6 +938,14 @@
   }
   modal.addEventListener('input', (e) => {
     if (e.target.id === 'customBudget') setBudget();
+    if (!e.target.matches('.mixer input')) return;
+    profile[e.target.id] = e.target.valueAsNumber;
+    Sound.setLevels(profile.musicVolume, profile.effectsVolume);
+  });
+  modal.addEventListener('change', (e) => {
+    if (!e.target.matches('.mixer input')) return;
+    save();
+    if (e.target.id === 'effectsVolume') Sound.play('bump');
   });
   function chooseMode(type, index) {
     const practice = type === 'practice' ? Journey.practice(index) : null;
@@ -1113,8 +1223,8 @@
   // 供无障碍浏览与回归测试读取当前画面，包括战斗途中实际的攻击和生命。
   window.render_game_to_text = () => {
     const describe = (id) => {
-      const { name, speed, range, interval, cost, projectile, role, tier, skill } = animals[id];
-      return { name, speed, range, interval, cost, projectile, role, tier, skill };
+      const { name, speed, range, interval, cost, projectile, role, roles, tier, skill } = animals[id];
+      return { name, speed, range, interval, cost, projectile, role, roles, tier, skill };
     };
     if (state === 'home')
       return JSON.stringify({
@@ -1156,6 +1266,7 @@
       state,
       pane,
       mode,
+      musicPhase: Sound.phase(),
       ...(match
         ? {
             round: match.round,
@@ -1168,6 +1279,7 @@
         ? { chapter: chapter().name, level: p.stage + 1, topic: stage().topic, opponent: stage().squad }
         : {}),
       budget: p.budget,
+      ...(previewTarget && { preview: { id: tip.dataset.id, text: tip.innerText } }),
       batch: +$('#batch').value,
       formation: manuallyPlaced() ? 'custom' : 'auto',
       slots: F.slots(p.team),
@@ -1177,7 +1289,9 @@
         '中心坐标为 CSS 像素，左上角为原点，向右向下为正。准备区按入队顺序记录，画面从中线向外排列。',
       ...(scene || { mine: read('mine'), theirs: read('theirs') }),
       speed: profile.speed,
-      shop: state === 'ready' ? p.shop.map((id) => ({ id, emoji: Art.emojiMap[id], ...describe(id) })) : [],
+      shop: state === 'ready' ? p.shop.map((id) => ({
+        id, emoji: Art.emojiMap[id], ...describe(id), locked: locked(id), unlock: animals[id].unlock,
+      })) : [],
       action: modal.open
         ? modal.innerText
         : state === 'battle'

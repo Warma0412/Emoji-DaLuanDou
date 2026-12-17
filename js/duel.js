@@ -34,6 +34,12 @@
 
   const coverSquads = [
     ['hamster', 'pig', 'lobster', 'cat'],
+    ['hedgehog', 'horse', 'cat', 'hamster'],
+    ['pig', 'hamster', 'penguin', 'spider'],
+    ['dog', 'panda', 'chick', 'cat', 'cat'],
+    ['dog', 'panda', 'cat', 'frog', 'chick'],
+    ['pig', 'hamster', 'cat', 'butterfly'],
+    ['pig', 'bear', 'cat', 'hamster', 'chick'],
     ['hedgehog', 'pig', 'bear', 'cat', 'chick'],
     ['pig', 'bear', 'spider', 'cat'],
     ['pig', 'bear', 'frog', 'cat', 'chick'],
@@ -66,10 +72,7 @@
 
     // 招募前就生成机器人。小额局有时用反刺拦截快攻，或让小猪掩护冲阵。
     const covered = coverSquads.filter((squad) => squad.total <= gold);
-    const small = gold >= 20 && gold <= 24;
-    if (small && roll(4) === 0) {
-      ['hedgehog', 'bear', 'cat', choose(['hedgehog', 'bunny'])].forEach(add);
-    } else if (covered.length && gold < 48 && roll(4) === 0) {
+    if (covered.length && gold < 48 && roll(4) === 0) {
       choose(covered).group.forEach(add);
     } else if (gold >= coreCost) {
       // 偶尔派刺客切后排或带高费辅助，先为三种主力留出预算。
@@ -92,8 +95,8 @@
   }
 
   function start(budget = 40) {
-    if (!Number.isInteger(budget) || budget < 1 || budget > 300)
-      throw new RangeError('请选择 1 到 300 枚整数金币');
+    if (!Number.isInteger(budget) || budget < 1 || budget > EmojiDaLuanDou.maxBudget)
+      throw new RangeError(`请选择 1 到 ${EmojiDaLuanDou.maxBudget} 枚整数金币`);
     p.enemy = opponent(budget);
     p.stage = roll(stages.length);
     p.budget = budget;

@@ -3,8 +3,8 @@
   'use strict';
   const { stages, createRoster } = EmojiDaLuanDou;
   function createLocal(budget) {
-    if (!Number.isInteger(budget) || budget < 1 || budget > 300)
-      throw new RangeError('请选择 1 到 300 枚整数金币');
+    if (!Number.isInteger(budget) || budget < 1 || budget > EmojiDaLuanDou.maxBudget)
+      throw new RangeError(`请选择 1 到 ${EmojiDaLuanDou.maxBudget} 枚整数金币`);
     const score = [0, 0];
     let round = 0,
       stage,

@@ -1,6 +1,6 @@
 {
   "name": "emoji-daluandou",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Emoji大乱斗 · 休闲动物自动对战",
   "main": "server.js",
   "scripts": {

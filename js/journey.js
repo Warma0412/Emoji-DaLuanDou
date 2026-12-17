@@ -7,21 +7,23 @@
   const version = 3;
   const price = (id) => animals[id].cost;
   const refund = (unit) => price(unit.id);
-  const ids = Object.keys(animals).sort((a, b) => price(a) - price(b));
+  const ids = Object.keys(animals).sort((a, b) => price(a) - price(b) || animals[a].unlock - animals[b].unlock);
   const indexIn = (n, list) => Number.isInteger(n) && n >= 0 && n < list.length;
 
   function fitLayout(team) {
     if (team.some((u) => Number.isInteger(u.slot))) Formation.assign(team, Formation.slots(team));
   }
 
-  function createRoster(p, changed = () => {}) {
+  function createRoster(p, changed = () => {}, story = false) {
     p.shop = ids.slice();
+    const locked = (id) => story && animals[id].unlock > p.stage + 1;
     const member = (id) => p.team.find((u) => u.id === id);
     function buy(index, position = p.team.length) {
       if (p.won) return '这一程已经结束啦';
       if (!indexIn(index, p.shop)) return '找不到这位伙伴';
       if (!Number.isInteger(position) || position < 0 || position > p.team.length) return '找不到这个位置';
       const id = p.shop[index];
+      if (locked(id)) return '第 ' + animals[id].unlock + ' 关解锁';
       if (p.gold < price(id)) return '金币不够啦';
       p.gold -= price(id);
       p.team.splice(position, 0, { id });
@@ -54,7 +56,7 @@
       changed();
       return true;
     }
-    return { price, member, refund, buy, sell, swap, clear };
+    return { price, member, refund, buy, sell, swap, clear, locked };
   }
   EmojiDaLuanDou.createRoster = createRoster;
 
@@ -70,11 +72,13 @@
     clears: 0,
     music: true,
     effects: true,
+    musicVolume: 80,
+    effectsVolume: 70,
     silent: false,
     speed: 1,
   };
   let persistent = true;
-  const roster = createRoster(p, save);
+  const roster = createRoster(p, save, true);
   function save() {
     try {
       localStorage.setItem(key, JSON.stringify(p));
@@ -107,6 +111,9 @@
     for (const k of ['music', 'silent', 'effects']) {
       if (typeof saved[k] === 'boolean') p[k] = saved[k];
     }
+    for (const k of ['musicVolume', 'effectsVolume']) {
+      if (Number.isInteger(saved[k]) && saved[k] >= 5 && saved[k] <= 100) p[k] = saved[k];
+    }
     if ([1, 2, 3].includes(saved.speed)) p.speed = saved.speed;
     p.won = saved.won === true && p.stage === stages.length - 1;
     for (const id of ids) {
@@ -117,12 +124,15 @@
       save();
       return;
     }
-    if (!Array.isArray(saved.team)) return;
+    if (!Array.isArray(saved.team) || saved.team.length > p.budget) return;
     let gold = p.budget;
     const team = [];
     for (const unit of saved.team) {
-      if (!ids.includes(unit?.id) || price(unit.id) > gold) return;
-      gold -= price(unit.id);
+      if (!ids.includes(unit?.id)) return;
+      // 调价或更改解锁顺序后，按原次序保留仍可上场的伙伴，重新核算可用金币。
+      // 通关合照保留当时的阵容，不重新购买。
+      if (!p.won && (roster.locked(unit.id) || price(unit.id) > gold)) continue;
+      gold = Math.max(0, gold - price(unit.id));
       const copy = { id: unit.id };
       if (Number.isInteger(unit.slot)) copy.slot = unit.slot;
       team.push(copy);
@@ -131,7 +141,7 @@
     for (const { id } of team) p.album[id] = true;
     p.team = team;
     p.gold = gold;
-    if (legacy) save();
+    if (legacy || team.length !== saved.team.length || saved.gold !== gold) save();
   }
   try {
     restore(JSON.parse(localStorage.getItem(key)));
@@ -162,7 +172,7 @@
   function practice(stage) {
     if (!indexIn(stage, stages) || (!p.won && stage >= p.stage)) return null;
     const trial = round(stage);
-    return { p: trial, ...createRoster(trial) };
+    return { p: trial, ...createRoster(trial, undefined, true) };
   }
   window.Journey = { p, practice, ...roster, save, restart, settle, isSaved: () => persistent };
 })();

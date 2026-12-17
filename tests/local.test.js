@@ -11,8 +11,8 @@ const { createLocal, Formation, simulate } = EmojiDaLuanDou;
 const buy = (match, id) => match.roster.buy(match.roster.p.shop.indexOf(id));
 
 test('双人组队使用同额的独立预算，交接期间无法操作任何一方', () => {
-  for (const n of [0, 301, -1, 1.1, '10', NaN]) assert.throws(() => createLocal(n), RangeError);
-  for (const n of [1, 20, 37, 80, 300]) {
+  for (const n of [0, 501, -1, 1.1, '10', NaN]) assert.throws(() => createLocal(n), RangeError);
+  for (const n of [1, 20, 37, 80, 500]) {
     const match = createLocal(n);
     assert.equal(match.phase, 'draft');
     assert.equal(match.active, 0);

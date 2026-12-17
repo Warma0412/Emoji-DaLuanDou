@@ -35,6 +35,8 @@ test('20 关各有独立预算，提示伙伴都有实际能通关的搭配，�
     const original = structuredClone(sides);
     assert.ok(stage.budget > (stages[i - 1]?.budget || 0));
     assert.equal(cost(mine), stage.budget);
+    assert.ok(mine.every(({ id }) => animals[id].unlock <= i + 1), stage.name);
+    assert.ok(stage.team.every(({ id }) => animals[id].unlock <= i + 2), stage.name);
     assert.equal(stage.picks.length, 2);
     assert.ok(stage.picks.every((id) => mine.some((u) => u.id === id)));
     assert.ok(stage.hint.length > 0);
@@ -53,7 +55,7 @@ test('20 关各有独立预算，提示伙伴都有实际能通关的搭配，�
   }
 });
 
-test('26 种伙伴拥有独立技能，体型按招募费渐增，神兽单挑战胜低一档伙伴', () => {
+test('26 种伙伴拥有独立技能，体型按费用渐增，高价伙伴保持单挑实力', () => {
   assert.equal(ids.length, 26);
   assert.equal(new Set(ids.map((id) => animals[id].skill)).size, 26);
   assert.equal(animals.chick.cost, 1);
@@ -73,7 +75,7 @@ test('26 种伙伴拥有独立技能，体型按招募费渐增，神兽单挑�
   }
   for (const [strong, weak] of [
     ['dragon', 'unicorn'],
-    ['unicorn', 'polar'],
+    ['unicorn', 'bear'],
     ['polar', 'tiger'],
     ['tiger', 'lion'],
     ['lion', 'bear'],
@@ -81,6 +83,38 @@ test('26 种伙伴拥有独立技能，体型按招募费渐增，神兽单挑�
   ]) {
     assert.equal(fight(strong, weak).winner, 'mine', strong);
   }
+});
+
+test('主定位决定站位，两种定位的伙伴能按任一个职业查到', () => {
+  for (const a of Object.values(animals)) {
+    assert.equal(a.role, a.roles[0]);
+    assert.ok(a.roles.length === 1 || a.roles.length === 2);
+    assert.equal(new Set(a.roles).size, a.roles.length);
+    for (const role of a.roles) assert.ok(['射手', '战士', '坦克', '刺客', '辅助'].includes(role));
+  }
+  assert.deepEqual(animals.frog.roles, ['辅助', '射手']);
+  assert.deepEqual(animals.panda.roles, ['坦克', '辅助']);
+  assert.deepEqual(animals.cat.roles, ['射手']);
+});
+
+test('同为 12 金币，刺客克射手、射手克反伤前排、反伤前排克刺客', () => {
+  const squads = ['crab crab', 'cat cat cat', 'hedgehog hedgehog hamster'];
+  squads.forEach((s, i) => {
+    const next = squads[(i + 1) % squads.length];
+    assert.equal(cost(team(s)), 12);
+    assert.equal(fight(s, next).winner, 'mine');
+    assert.equal(fight(next, s).winner, 'theirs');
+  });
+  assert.equal(fight('pig pig pig pig', 'cat cat cat').winner, 'mine');
+});
+
+test('同档坦克更能承伤，袋鼠飞踢对坦克加倍破阵', () => {
+  for (const [front, fighter] of [['pig', 'dog'], ['hedgehog', 'koala'], ['panda', 'penguin'],
+      ['turtle', 'bear'], ['polar', 'tiger']]) {
+    assert.ok(animals[front].hp >= animals[fighter].hp * 1.25);
+  }
+  assert.equal(shots(fight('kangaroo', 'turtle'))[1].amount, animals.kangaroo.atk + 16);
+  assert.equal(fight('kangaroo chick', 'turtle').winner, 'mine');
 });
 
 test('自动阵型和手排均使用全宽地图。大队伍按己方数量求每个独立的出生坐标', () => {
@@ -155,7 +189,7 @@ test('全图鉴逐一镜像，出手都在射程内，远攻各有对应的投�
 });
 
 test('橘猫退场后，在途毛线球仍按时命中', () => {
-  const run = fight('cat', 'butterfly');
+  const run = fight('cat', 'dog cat');
   const last = shots(run).at(-1);
   assert.ok(actions(run, 'depart')[0].at < last.at + last.duration);
   assert.equal(actions(run, 'hit').at(-1).at, last.at + last.duration);
@@ -174,7 +208,7 @@ test('小鸡只为同伴打气一次，考拉为身边伙伴加生命上限', ()
   assert.equal(actions(run, 'skill')[0].target, 'm1');
   assert.equal(actions(run, 'skill', 'm2').length, 0);
   const dog = unit(fight('koala dog', 'bear'), 0, 'm1');
-  assert.equal(dog.hp, animals.dog.hp + 10);
+  assert.equal(dog.hp, animals.dog.hp + 16);
   assert.equal(dog.hp, dog.maxHp);
 });
 
@@ -218,7 +252,7 @@ test('狐狸闪避首击后提速，棕熊受伤强化攻击，企鹅开场为�
   const run = fight('fox', 'pig'),
     fox = shots(run);
   assert.equal(actions(run, 'hit', 't0')[0].amount, 1);
-  assert.equal(fox.at(-1).at - fox.at(-2).at, 700);
+  assert.equal(fox.at(-1).at - fox.at(-2).at, 850);
   const bear = fight('bear', 'polar');
   assert.equal(unit(bear, actions(bear, 'skill')[0].at).atk, animals.bear.atk + 6);
   const relay = fight('penguin dog', 'bear'),
@@ -238,13 +272,13 @@ test('兔子急救、熊猫群疗、蝴蝶每次命中治疗，均不越过生�
     butterfly = fight('butterfly pig', 'bear');
   assert.deepEqual(
     actions(bunny, 'heal').map((e) => [e.target, e.amount]),
-    [['m1', 12]]
+    [['m1', 18]]
   );
   assert.deepEqual(
     actions(panda, 'heal').map((e) => [e.target, e.amount]),
     [
-      ['m0', 5],
-      ['m1', 5],
+      ['m0', 8],
+      ['m1', 8],
     ]
   );
   const hits = actions(butterfly, 'hit');
@@ -252,7 +286,7 @@ test('兔子急救、熊猫群疗、蝴蝶每次命中治疗，均不越过生�
   for (const heal of actions(butterfly, 'heal')) {
     const i = hits.findIndex((e) => e.at === heal.at);
     assert.ok(i >= 0);
-    assert.ok(heal.amount > 0 && heal.amount <= 6);
+    assert.ok(heal.amount > 0 && heal.amount <= 8);
   }
   const mirror = fight('butterfly', 'butterfly');
   assert.equal(actions(mirror, 'heal').length, 4);
@@ -262,9 +296,29 @@ test('兔子急救、熊猫群疗、蝴蝶每次命中治疗，均不越过生�
   }
 });
 
+test('熊猫和独角兽的群疗最多覆盖四位，独角兽给每位存活队友最多恢复 12 点', () => {
+  const party = fight('panda pig pig pig pig pig', 'bear bear bear bear bear bear');
+  const meals = actions(party, 'heal');
+  assert.equal(meals.length, 4);
+  const after = party.frames.find((f) => f.at === meals[0].at);
+  const hurt = after.units
+    .filter((u) => u.key.startsWith('m') && u.hp > 0)
+    .map((u) => ({ key: u.key, ratio: (u.hp - (meals.find((h) => h.target === u.key)?.amount ?? 0)) / u.maxHp }))
+    .filter((u) => u.ratio < 1)
+    .sort((a, b) => a.ratio - b.ratio);
+  assert.ok(hurt.length > 4);
+  assert.deepEqual(meals.map((e) => e.target), hurt.slice(0, 4).map((u) => u.key));
+  assert.ok(meals.every((e) => e.amount === 8));
+
+  const revival = fight('unicorn turtle turtle turtle turtle turtle turtle', 'lion dragon lion dragon');
+  const heals = actions(revival, 'heal').filter((e) => e.target !== 'm0');
+  assert.equal(heals.length, 4);
+  assert.equal(Math.max(...heals.map((e) => e.amount)), 12);
+});
+
 test('小马首次冲撞、袋鼠每两次飞踢一次，均有短暂击退', () => {
   for (const [id, enemy, index, bonus, shift] of [
-    ['horse', 'bear', 0, 8, 160],
+    ['horse', 'bear', 0, 14, 160],
     ['kangaroo', 'bear', 1, 8, 125],
   ]) {
     const run = fight(id, enemy),
@@ -295,11 +349,11 @@ test('青蛙只在首颗泡泡命中时减攻，蛛网只延长一次出手间�
   assert.equal(actions(frog, 'skill').length, 1);
   assert.equal(unit(frog, at - 50, 't0').atk, animals.bear.atk);
   assert.equal(unit(frog, at, 't0').atk, animals.bear.atk - 3);
-  const web = fight('spider', 'pig'),
+  const web = fight('spider', 'turtle'),
     attacks = shots(web, 't0');
   assert.equal(unit(web, actions(web, 'skill')[0].at, 't0').status, 'web');
-  assert.equal(attacks[1].at - attacks[0].at, animals.pig.interval * 2);
-  assert.equal(attacks[2].at - attacks[1].at, animals.pig.interval);
+  assert.equal(attacks[1].at - attacks[0].at, animals.turtle.interval * 2);
+  assert.equal(attacks[2].at - attacks[1].at, animals.turtle.interval);
 });
 
 test('狮吼降低周围敌人的攻击并波及旁边的对手，老虎首击及追击残血目标时有奖励伤害', () => {
@@ -392,11 +446,11 @@ test('独角兽首次倒下满血复活，其他存活伙伴同时回血，第�
 
 test('同为 24 费，巨龙能清理密集小队，控制和前排掩护能克制巨龙', () => {
   const dragon = team('dragon');
-  for (const enemy of [copies('chick', 24), copies('dog', 8), copies('horse', 4)]) {
+  for (const enemy of [copies('chick', 24), copies('dog', 8), copies('hamster', 12)]) {
     assert.equal(cost(enemy), cost(dragon));
     assert.equal(simulate(dragon, enemy, false).winner, 'mine');
   }
-  const mixed = team('octopus cat pig pig spider');
+  const mixed = team('octopus pig spider hamster');
   assert.equal(cost(mixed), cost(dragon));
   assert.equal(simulate(mixed, dragon, false).winner, 'mine');
 });
@@ -446,9 +500,10 @@ test('近战与远程各自计算连续命中减伤，短时间堆叠也至少�
   const mixed = fight('panda cat', 'panda cat');
   const hits = mixed.events.filter((e) => e.type === 'hit' && e.target === 't0');
   assert.ok(hits[2].at - hits[1].at < 450);
+  // 调整攻速会改变到达顺序，按来源分别核对原额伤害。
   assert.deepEqual(
-    hits.slice(1, 3).map((e) => e.amount),
-    [animals.panda.atk, animals.cat.atk]
+    Object.fromEntries(hits.slice(1, 3).map((e) => [e.source, e.amount])),
+    { m0: animals.panda.atk, m1: animals.cat.atk }
   );
   const swarm = fight('chick chick chick', 'pig');
   assert.ok(swarm.events.filter((e) => e.type === 'hit' && e.target === 't0').every((e) => e.amount === 1));

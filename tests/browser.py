@@ -23,9 +23,9 @@ with sync_playwright() as pw:
     run = p.evaluate
     run("document.fonts.ready")
     assert p.locator("#back").text_content() == "Emoji大乱斗"
-    assert p.title() == "Emoji大乱斗 2.0"
+    assert p.title() == "Emoji大乱斗 2.1"
     assert p.locator("#home h1").text_content() == "Emoji大乱斗"
-    assert p.locator("#home .version").inner_text() == "v2.0"
+    assert p.locator("#home .version").inner_text() == "v2.1"
 
     def click(action):
         selector = (
@@ -48,7 +48,7 @@ with sync_playwright() as pw:
         )
 
     def shot(name):
-        p.screenshot(path=out / ("Emoji大乱斗-2.0-" + name + ".png"))
+        p.screenshot(path=out / ("Emoji大乱斗-2.1-" + name + ".png"))
 
     assert read()["state"] == "home"
     click("story")
@@ -62,24 +62,29 @@ with sync_playwright() as pw:
     ]
     assert read()["gold"] == 12 and not read()["mine"]
     click("settings")
+    p.locator("#musicVolume").press("ArrowLeft")
+    p.locator("#effectsVolume").press("ArrowRight")
+    assert run("Journey.p.musicVolume === 75 && Journey.p.effectsVolume === 75")
     click("native")
     click("toggle")
+    assert p.locator("#musicVolume").is_disabled() and p.locator("#effectsVolume").is_enabled()
     click("close")
     buy("chick")
     assert p.locator("#m0 .glyph").is_visible()
     p.reload()
     click("story")
-    assert run("Art.native && !Journey.p.music") and read()["gold"] == 11
+    assert run("Art.native && !Journey.p.music && Journey.p.musicVolume === 75 && Journey.p.effectsVolume === 75") and read()["gold"] == 11
     click("settings")
     click("native")
     click("toggle")
     click("close")
     click("map")
     assert p.locator(".stop").count() == 20
+    assert "下关解锁" in p.locator(".unlockStrip").inner_text()
     click("close")
     click("album")
     assert p.locator(".collect:not(.locked)").count() == 1
-    assert p.locator(".collect .roleIcon").count() == 26
+    assert p.locator(".collect .roleBadges").count() == 26
     p.locator(".collect").filter(has_text="巨龙").click()
     assert all(term in read()["action"] for term in ("神兽", "24", "烈焰龙息", "灼伤"))
     click("album")
@@ -102,6 +107,9 @@ with sync_playwright() as pw:
         assert not read()["mine"] and read()["formation"] == "auto"
         assert len(read()["shop"]) == 26
         assert read()["level"] == i + 1
+        assert read()["musicPhase"] == "shop"
+        assert all(a["locked"] == (a["unlock"] > i + 1) for a in read()["shop"])
+        assert (p.locator(".sealed").count() == 0) == (i >= 14)
         if i == 3:
             buy("dog")
             prev = run("Journey.p")
@@ -124,7 +132,7 @@ with sync_playwright() as pw:
         assert "level" not in read()["mine"][0]
         if i == 0:
             run("()=>{document.querySelector('#fight').click(); Effects.pause(true)}")
-            assert read()["phase"] == "entrance"
+            assert read()["phase"] == "entrance" and read()["musicPhase"] == "battle"
             first = step(865)
             assert max(u["x"] for u in first["mine"]) < 400
             assert min(u["x"] for u in first["theirs"]) > 1040
@@ -154,12 +162,17 @@ with sync_playwright() as pw:
             assert run("EmojiDaLuanDou.simulate(Journey.p.team,EmojiDaLuanDou.stages[16].team).events.some(e=>e.burn)")
             run("async()=>{await advanceTime(9300);Effects.pause(true)}")
             shot("dragon")
+            duration = run("EmojiDaLuanDou.simulate(Journey.p.team,EmojiDaLuanDou.stages[16].team,false).duration")
+            step(duration - read()["time"] - 3000)
+            assert read()["musicPhase"] == "climax"
         if i == len(solutions) - 1:
             run("async()=>{await advanceTime(50000)}")
         else:
             click("skip")
         p.wait_for_selector("dialog.result")
         assert p.locator("details.report table").count() == 2
+        assert read()["musicPhase"] == "shop"
+        assert bool(p.locator("dialog .unlockStrip").count()) == (i < 14)
         assert ("闯关成功" if i < len(solutions) - 1 else "20 关全部通过") in read()["action"], (
             i,
             read()["action"],
@@ -172,7 +185,7 @@ with sync_playwright() as pw:
     click("postcard")
     with p.expect_download() as d:
         p.click("#print a")
-    target = out / "Emoji大乱斗-2.0-photo.png"
+    target = out / "Emoji大乱斗-2.1-photo.png"
     assert d.value.suggested_filename == "Emoji大乱斗-月亮山谷-第1次.png"
     d.value.save_as(target)
     assert struct.unpack(">II", target.read_bytes()[16:24]) == (1500, 1000)

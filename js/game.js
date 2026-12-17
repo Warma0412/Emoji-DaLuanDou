@@ -162,8 +162,9 @@
     if (u.webbed) return 'web';
     return null;
   }
+  const byHealth = (a, b) => a.hp / a.maxHp - b.hp / b.maxHp;
   function mostHurt(team) {
-    return team.reduce((low, t) => (t.hp / t.maxHp < low.hp / low.maxHp ? t : low));
+    return team.reduce((low, t) => (byHealth(t, low) < 0 ? t : low));
   }
   function simulate(mine, theirs, record = true, onSkill) {
     const teams = [makeTeam(mine, 0), makeTeam(theirs, 1)];
@@ -225,8 +226,8 @@
           partner.atk++;
           partner.cheered = true;
         } else {
-          partner.maxHp += 10;
-          partner.hp += 10;
+          partner.maxHp += 16;
+          partner.hp += 16;
         }
         skill(u, partner);
       }
@@ -246,9 +247,9 @@
       if (u.id === 'dog' && u.hits === 1) bonus = t.projectile ? 7 : 4;
       if (u.id === 'lobster' && u.hits === 1) bonus = t.projectile ? 10 : 6;
       if (u.id === 'cat' && u.hits % 2 === 1) bonus = 3;
-      if (u.id === 'horse' && u.hits === 1) bonus = 8;
+      if (u.id === 'horse' && u.hits === 1) bonus = 14;
       if (u.id === 'tiger') bonus = t.hp <= t.maxHp * 0.4 ? 18 : u.hits === 1 ? 6 : 0;
-      if (u.id === 'kangaroo' && u.hits % 2 === 0) bonus = 8;
+      if (u.id === 'kangaroo' && u.hits % 2 === 0) bonus = t.role === '坦克' ? 16 : 8;
       const boost = bonus > 0 || u.id === 'dragon';
       if (bonus) skill(u, t);
       const amount = u.atk + bonus;
@@ -271,12 +272,14 @@
           skill(u);
         } else if (u.id === 'panda' && u.hp <= u.maxHp * 0.6) {
           skill(u);
-          for (const ally of team) heal(u, ally, 5);
+          // 大队伍也只分四份野餐，优先救助剩余血量比例最低的伙伴。
+          const patients = team.filter((ally) => ally.hp < ally.maxHp).sort(byHealth);
+          for (const ally of patients.slice(0, 4)) heal(u, ally, 8);
         } else if (u.id === 'bunny') {
           const hurt = mostHurt(team);
           if (hurt.hp < hurt.maxHp * 0.7) {
             skill(u, hurt);
-            heal(u, hurt, 12);
+            heal(u, hurt, 18);
           }
         }
       }
@@ -345,7 +348,8 @@
         if (u.id === 'unicorn') {
           skill(u);
           heal(u, u, u.maxHp);
-          for (const ally of team) if (ally !== u && alive(ally)) heal(u, ally, 20);
+          const patients = team.filter((ally) => alive(ally) && ally.hp < ally.maxHp).sort(byHealth);
+          for (const ally of patients.slice(0, 4)) heal(u, ally, 12);
         }
       }
     }
@@ -375,7 +379,7 @@
         }
         if (t.id === 'fox' && !t.triggered) {
           direct = 1;
-          t.interval = t.quickened ? 550 : 700;
+          t.interval = t.quickened ? 700 : 850;
           t.ready = Math.max(t.frozenUntil, t.clawUntil, Math.min(t.ready, now + t.interval));
           skill(t);
         }
@@ -413,7 +417,7 @@
         if (hurt.hp < hurt.maxHp) {
           skill(u, hurt);
           u.heals++;
-          heal(u, hurt, 6);
+          heal(u, hurt, 8);
         }
       }
       teams.forEach(recover);

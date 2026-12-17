@@ -3,7 +3,7 @@
   'use strict';
   const { Formation: F, animals } = EmojiDaLuanDou;
   const modal = document.querySelector('#modal');
-  const describe = (a) => `${a.name} · ${a.role} · 射程 ${a.range}`;
+  const describe = (a) => `${a.name} · ${a.roles.join('＋')} · 射程 ${a.range}`;
   const destination = (slot, count) => `镜像突袭对方${F.mirrorLabel(slot, count)}`;
   function open(team, show, done, selected) {
     const count = team.length;

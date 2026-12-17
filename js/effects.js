@@ -228,7 +228,8 @@
       if (source.projectile) {
         stretch *= 1 + 0.095 * Math.sin(2 * t * Math.PI);
         angle += dir * pulse * 0.17;
-        y -= pulse * size * 0.073;
+        y -= pulse * size * (source.boost ? 0.14 : 0.073);
+        if (u.id === 'dragon') x -= dir * size * pulse * 0.105;
       } else {
         const dx = other.x - u.x,
           dy = other.y - u.y;
@@ -238,8 +239,11 @@
           meet && !meet.projectile && meet.target === u.key && Math.abs(source.at - meet.at) <= 150 ? 0.5 : 1;
         const jump = pulse * share * Math.min(0.79, Math.max(0.13, 1 - ((size + other.size) * 0.39) / gap));
         x += dx * jump;
-        y += dy * jump - pulse * size * 0.091;
-        angle += dir * pulse * 0.21;
+        const kick = u.id === 'kangaroo' && source.boost;
+        const pounce = source.boost || u.id === 'crab';
+        y += dy * jump - pulse * size * (kick ? 0.32 : pounce ? 0.185 : 0.091);
+        angle += dir * pulse * (kick ? -0.32 : pounce ? 0.31 : 0.21);
+        if (pounce) stretch -= 0.085 * Math.sin(2 * t * Math.PI);
       }
     }
     if (hit && !reduced.matches) {
@@ -324,7 +328,7 @@
       y: Math.round(y),
     });
     ctx.save();
-    if (!reduced.matches) {
+    if (!reduced.matches && shots.length <= 10) {
       ctx.lineCap = 'round';
       for (let i = 0; i < 8; i++) {
         const u = pos(Math.max(0, t - 0.026 * i)),
@@ -385,32 +389,82 @@
     ctx.stroke();
     ctx.restore();
   }
+  // 短动作只落在目标周围，按战斗时间取样，暂停或倍速不改变命中时机。
+  function impact(e, u, source, t) {
+    const x = u.px ?? u.x, y = u.py ?? u.y;
+    const id = source.id;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale((source.key[0] === 'm' ? 1 : -1) * u.size, u.size);
+    ctx.globalAlpha = 1 - t * t;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.048;
+    if (e.type === 'heal') {
+      ctx.strokeStyle = '#38c48d';
+      for (const side of [-1, 1]) {
+        const cx = 0.36 * side, cy = side * 0.09 - t * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 0.084, cy);
+        ctx.lineTo(cx + 0.084, cy);
+        ctx.moveTo(cx, cy - 0.084);
+        ctx.lineTo(cx, cy + 0.084);
+        ctx.stroke();
+      }
+    } else if (id === 'tiger' || id === 'lobster' || id === 'crab') {
+      // 虎爪向下划，双钳从两侧合拢。
+      const claw = id === 'tiger';
+      ctx.strokeStyle = claw ? '#ffb226' : '#ff6964';
+      for (let i = -1; i <= 1; i++) {
+        if (!claw && !i) continue;
+        const offset = i * (claw ? 0.14 : 0.14 + 0.24 * (1 - t) ** 3);
+        ctx.beginPath();
+        ctx.moveTo(offset + (claw ? 0.25 : 0), -0.39 + t * 0.16);
+        ctx.quadraticCurveTo(offset - (claw ? 0 : i * 0.24), -0.04, offset - (claw ? 0.21 : 0), 0.21 + t * 0.17);
+        ctx.stroke();
+      }
+    } else if (id === 'polar' && u.status === 'snow') {
+      ctx.rotate(t * 0.55);
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.strokeStyle = i % 2 ? '#98e6ff' : '#fff';
+        ctx.beginPath();
+        ctx.moveTo(0, 0.24 + t * 0.21);
+        ctx.lineTo(0, 0.5 + t * 0.15);
+        ctx.stroke();
+      }
+    } else if (id === 'dragon') {
+      for (let i = -2; i <= 2; i++) {
+        const dx = i * (0.09 + t * 0.16);
+        const dy = 0.06 - (0.82 - 0.18 * Math.abs(i)) * t;
+        oval(dx, dy, 0.046, 0.072, i % 2 ? '#ff7828' : '#ffda54');
+      }
+    } else {
+      glitter(0, 0, 1, t, ink[e.projectile] || '#ffad52');
+    }
+    ctx.restore();
+  }
+
   function reactions(recent, units, now) {
-    // 同时落在同一只动物上的多段伤害合并显示。
+    // 列表由新到旧，同一目标的连击合计。为大混战限制同屏标记数量。
     const labels = new Map();
     for (const e of recent) {
-      const u = units[e.target],
-        age = now - e.at;
-      if (age >= 705 || !['hit', 'heal', 'skill'].includes(e.type)) continue;
-      if (e.type === 'skill') {
-        glitter(u.x, u.y, u.size, age / 510, '#ffcd63');
-        continue;
-      }
-      const heal = e.type === 'heal';
-      const key = u.key + e.type;
+      if (now - e.at >= 705 || (e.type !== 'hit' && e.type !== 'heal')) continue;
+      const key = e.target + e.type;
       const value = labels.get(key);
       if (value) {
-        if (e.at - value.at < 215) value.amount += e.amount;
-        continue;
-      }
-      labels.set(key, { ...e });
-      glitter(u.px ?? u.x, u.py ?? u.y, u.size, age / 370, heal ? '#68cd94' : ink[e.projectile] || '#ffad52');
+        if (value.at - e.at < 215) value.amount += e.amount;
+      } else if (labels.size < 10) labels.set(key, { ...e });
     }
+    let marks = 0;
     for (const e of labels.values()) {
       const u = units[e.target],
         t = (now - e.at) / 705,
         heal = e.type === 'heal';
       const font = Math.max(10, Math.min(26, u.size * 0.318));
+      if (!reduced.matches && u.size >= 12 && t < 0.55 && marks < 6) {
+        impact(e, u, units[e.source], t / 0.55);
+        marks++;
+      }
       if (u.size < 17) continue;
       ctx.save();
       const x = Math.max(font, Math.min(w - font, (u.px ?? u.x) + u.size * (heal ? -0.42 : 0.44)));
@@ -432,18 +486,27 @@
 
   function score(run, units, recent, t) {
     const values = Object.values(units);
+    let weakest = 1;
     for (const [side, id] of [
       ['m', 'home'],
       ['t', 'away'],
     ]) {
       const team = values.filter((u) => u.key[0] === side);
       const hp = team.reduce((sum, u) => sum + u.hp, 0);
+      weakest = Math.min(weakest, hp / run.total[side]);
       const n = team.filter((u) => u.hp > 0).length;
       el(id + 'HP').style.transform = 'scaleX(' + hp / run.total[side] + ')';
       if (run.count[side] !== n) {
         run.count[side] = n;
         el(id + 'Count').textContent = n + ' / ' + team.length;
       }
+    }
+    const remaining = run.result.duration - t;
+    // 每局只进入一次决胜段。回血、复活、跳过战斗均不会反复换曲。
+    if (!run.climax && t >= 2300 && t >= run.result.duration * 0.5 && remaining > 250 &&
+        (weakest <= 0.25 || remaining <= Math.min(6200, run.result.duration * 0.35))) {
+      run.climax = true;
+      Sound.scene('climax');
     }
     const skill = recent.find((e) => e.type === 'skill');
     let label;
@@ -460,7 +523,7 @@
         animals[u.id].name +
         ' · ' +
         skill.label;
-    } else label = '自动对战中';
+    } else label = run.climax ? '决胜时刻' : '自动对战中';
     if (label !== run.label) {
       run.label = label;
       el('comment').innerHTML = label;
@@ -513,6 +576,7 @@
     Scenery.draw(ctx, w, h, run.stage, reduced.matches ? 0 : Math.max(0, t));
     ctx.restore();
     const shots = [];
+    let waves = 0;
     const order = Object.values(units).sort((a, b) => a.y - b.y);
     for (const e of recent) {
       const u = units[e.source],
@@ -522,7 +586,8 @@
         if (age < 410) u.source ??= e;
       } else if (e.type === 'depart') v.exit ??= e;
       else if (e.type === 'hit' && age < 245) v.hit ??= e;
-      else if (e.type === 'skill') {
+      else if (e.type === 'skill' && waves < 3 && age < (e.radius ? 480 : 680)) {
+        if (e.radius || u.id === 'unicorn') waves++;
         if (u.id === 'unicorn') ripple(u, age / 680, 370, '#cb96f5');
         if (e.radius) {
           const color = { dragon: '#ff9228', lion: '#f4ac3b', octopus: '#8d77ba' }[u.id] || '#efab44';
@@ -542,6 +607,7 @@
           emoji: Art.emojiMap[u.id],
           cost: animals[u.id].cost,
           role: animals[u.id].role,
+          roles: animals[u.id].roles,
           skill: animals[u.id].skill,
           hp: u.hp,
           status: u.status,

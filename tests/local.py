@@ -39,12 +39,18 @@ def play(browser, w, h, touch):
     before = ev("Journey.p")
     choose("#back")
     act("local")
+    page.fill("#customBudget", "501")
+    assert page.locator("[data-action=duel]").is_disabled()
+    choose('[data-action=budget][data-index="500"]')
+    assert page.input_value("#customBudget") == "500"
+    assert page.locator("[data-action=duel]").is_enabled()
     page.fill("#customBudget", "0")
     assert page.locator("[data-action=duel]").is_disabled()
     page.fill("#customBudget", "41")
     act("duel")
     assert state()["mode"] == "local" and state()["turn"] == 1 and state()["budget"] == 41
     assert state()["mine"] == [] and state()["theirs"] == []
+    assert len(state()["shop"]) == 26 and not any(a["locked"] for a in state()["shop"])
     assert page.locator("#fight").is_disabled()
     buy("dragon")
     act("formation")
@@ -98,7 +104,12 @@ def play(browser, w, h, touch):
     assert state()["pane"] == "exitMatch"
     act("close")
     capture("reveal")
+    if not touch:
+        for selector, key in [("#m0", "dragon"), ("#t0", "chick")]:
+            page.hover(selector)
+            page.wait_for_function("id => JSON.parse(render_game_to_text()).preview?.id === id", arg=key)
     choose("#faceoff")
+    assert page.locator("#tooltip").is_hidden()
     assert state()["state"] == "battle" and state()["mode"] == "local"
     assert (
         "玩家一" in page.locator("#score").inner_text()

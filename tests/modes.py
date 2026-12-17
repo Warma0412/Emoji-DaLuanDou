@@ -66,9 +66,40 @@ def check_modes(browser, width, height, budget):
         else:
             p.locator(source).drag_to(p.locator(target))
 
+    def check_panel(selector, key, compact):
+        panel = p.locator(selector)
+        assert panel.locator(".trait").count() == 3
+        assert not any(word in panel.inner_text() for word in ["移速", "出手间隔"])
+        assert panel.evaluate("""(panel, [key, compact]) => {
+          const all = EmojiDaLuanDou.animals, a = all[key];
+          const box = panel.getBoundingClientRect();
+          const jobs = [...panel.querySelectorAll('.specs .job')];
+          if (jobs.length !== a.roles.length || jobs.some((job,i) =>
+              job.dataset.role !== a.roles[i] || job.textContent.trim() !== a.roles[i])) return false;
+          if (box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth ||
+              panel.scrollHeight > panel.clientHeight + 1 || !panel.innerText.includes(a.skill) ||
+              !panel.innerText.includes(a.desc)) return false;
+          return ['hp','range','atk'].every((stat, i) => {
+            const row = panel.querySelectorAll('.trait')[i];
+            const meter = row.querySelector('[role=meter]');
+            const bar = meter.querySelector('i');
+            const value = row.querySelector('.traitValue');
+            const max = Math.max(...Object.values(all).map(item => item[stat]));
+            return row.dataset.stat === stat && +meter.ariaValueNow === a[stat] &&
+              +meter.ariaValueMax === max && (compact ? !value : +value.textContent === a[stat]) &&
+              Math.abs(bar.getBoundingClientRect().width - meter.getBoundingClientRect().width * a[stat]/max) < 1;
+          });
+        }""", [key, compact]), (key, panel.inner_text())
+
+    def hover(selector, key):
+        p.hover(selector)
+        p.wait_for_function("id => JSON.parse(render_game_to_text()).preview?.id === id", arg=key)
+        check_panel("#tooltip", key, True)
+
     def check_budget(n):
         snapshot = state()
         assert snapshot["mode"] == "duel" and snapshot["budget"] == n
+        assert not any(a["locked"] for a in snapshot["shop"])
         assert snapshot["gold"] == n and snapshot["batch"] == 1
         assert ev("Duel.p.enemy.reduce((s,u)=>s+Duel.refund(u),0)") == n
         assert p.locator("#fight").is_disabled()
@@ -81,8 +112,15 @@ def check_modes(browser, width, height, budget):
           return offers.length===26 && offers.every(c=>{
             const b=c.getBoundingClientRect()
             const pt=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
+            const a = EmojiDaLuanDou.animals[c.dataset.id]
+            const icons = [...c.querySelectorAll('.roleIcon')]
+            const roles = c.querySelector('.roleBadges').getBoundingClientRect()
+            const price = c.querySelector('.cost').getBoundingClientRect()
             return b.top>=0 && b.bottom<=innerHeight && b.left>=0 && b.right<=innerWidth && c.contains(pt) &&
-              c.querySelector('.roleIcon svg') && c.dataset.role===EmojiDaLuanDou.animals[c.dataset.id].role
+              c.dataset.role === a.role && icons.length === a.roles.length &&
+              icons.every((icon,i) => icon.querySelector('svg') && icon.dataset.role === a.roles[i] &&
+                  c.ariaLabel.includes(a.roles[i])) &&
+              roles.left >= b.left && roles.right <= price.left && price.right <= b.right
           })
         }"""), p.viewport_size
         for selector in ["#batch", "#fight", "#formation", "#clear", ".card:last-child"]:
@@ -95,20 +133,43 @@ def check_modes(browser, width, height, budget):
     assert state()["state"] == "home"
     act("story")
     check_view()
+    assert len([a for a in state()["shop"] if not a["locked"]]) == 5
+    assert p.locator(".card.sealed").count() == 21
+    assert p.locator(DRAGON + " .gate").inner_text().strip() == "第15关"
+    click(DRAGON)
+    assert "第 15 关" in p.locator("dialog .unlockNote").inner_text()
+    assert not p.locator("dialog [data-action=buy]").count()
+    assert state()["gold"] == 12 and not state()["mine"]
+    act("close")
     assert state()["slots"] == [] and state()["formation"] == "auto"
     assert p.locator("#fight").is_disabled()
     if mobile:
         touch(CHICK)
-        assert ev("EmojiDaLuanDou.animals.chick.skill") in p.locator("#modal").inner_text()
+        check_panel("#modal", "chick", False)
         assert ev("Journey.p.team.length") == 0
         act("close")
+    else:
+        for key in ev("Journey.p.shop"):
+            hover(f".card[data-id={key}]", key)
+        hover("#t0", "pig")
+        p.mouse.move(1, 1)
+        assert p.locator("#tooltip").is_hidden()
+        p.focus(CHICK)
+        p.keyboard.press("Tab")
+        check_panel("#tooltip", "hamster", True)
+        assert state()["gold"] == 12
     click(CHICK)
-    click('.card[data-id="bunny"]')
-    assert ev("Journey.p.team.map(u=>u.id)") == ["chick", "bunny"]
+    click('.card[data-id="cat"]')
+    assert ev("Journey.p.team.map(u=>u.id)") == ["chick", "cat"]
     assert point("#m0")["x"] > point("#m1")["x"]
+    if not mobile:
+        hover("#m1", "cat")
+        p.keyboard.press("Escape")
+        assert p.locator("#tooltip").is_hidden()
     click("#m1")
+    check_panel("#modal", "cat", False)
     act("move")
-    assert "兔子" in p.locator("#formationTip").inner_text()
+    assert "橘猫" in p.locator("#formationTip").inner_text()
     act("close")
     auto = state()["slots"]
     assert ev("""() => {
@@ -146,10 +207,10 @@ def check_modes(browser, width, height, budget):
     act("versus")
     custom = p.locator("#customBudget")
     assert custom.input_value() == "40"
-    for value in ["", "0", "1.5", "301"]:
+    for value in ["", "0", "1.5", "501"]:
         custom.fill(value)
         assert p.locator('[data-action="duel"]').is_disabled()
-    for n in [20, 40, 80]:
+    for n in [500, 20, 40, 80]:
         click(f'[data-action="budget"][data-index="{n}"]')
         assert custom.input_value() == str(n)
         assert p.locator('[data-action="budget"][aria-pressed="true"]').count() == 1
@@ -160,6 +221,11 @@ def check_modes(browser, width, height, budget):
     check_budget(budget)
     check_view()
     assert len(state()["shop"]) == 26 and len({a["role"] for a in state()["shop"]}) == 5
+    assert next(a["roles"] for a in state()["shop"] if a["id"] == "frog") == ["辅助", "射手"]
+    for role in ["辅助", "射手"]:
+        click(f'#roles button[data-role="{role}"]')
+        expected = [a["id"] for a in state()["shop"] if role in a["roles"]]
+        assert ev("[...document.querySelectorAll('.card.spotlight')].map(c=>c.dataset.id)") == expected
     click('#roles [data-role="刺客"]')
     assert ev("[...document.querySelectorAll('.card.spotlight')].map(c=>c.dataset.id)") == [
         "crab",
@@ -290,7 +356,7 @@ def check_modes(browser, width, height, budget):
         k: v for k, v in before.items() if k != "album"
     }
 
-    # 最低、最高自定义预算和预设小额档。300 只同款仍能独立布阵并开战。
+    # 最低、最高自定义预算和预设小额档。500 只同款仍能独立布阵并开战。
     if not mobile:
         click("#back")
         act("versus")
@@ -309,18 +375,18 @@ def check_modes(browser, width, height, budget):
         assert state()["gold"] == 0 and len(state()["mine"]) == 1
         click("#back")
         act("versus")
-        custom.fill("300")
+        custom.fill("500")
         act("duel")
-        check_budget(300)
+        check_budget(500)
         p.select_option("#batch", "10")
-        for _ in range(30):
+        for _ in range(50):
             click(CHICK)
         assert state()["gold"] == 0
-        assert len(set(state()["slots"])) == 300
-        assert p.locator("#mine .fighter").count() == 300
-        assert p.locator(CHICK + " .owned").inner_text() == "×300"
+        assert len(set(state()["slots"])) == 500
+        assert p.locator("#mine .fighter").count() == 500
+        assert p.locator(CHICK + " .owned").inner_text() == "×500"
         act("formation")
-        assert p.locator("[data-cell].occupied").count() == 300
+        assert p.locator("[data-cell].occupied").count() == 500
         click("#customPlace")
         click("#saveFormation")
         assert state()["formation"] == "custom"
@@ -329,7 +395,7 @@ def check_modes(browser, width, height, budget):
         act("skip")
         p.wait_for_selector("dialog.result")
         act("continue")
-        assert len(state()["mine"]) == 300
+        assert len(state()["mine"]) == 500
         assert state()["gold"] == 0
     p.close()
     assert not errors, errors
